@@ -1,1 +1,1 @@
-{"version":"7.0.2","root":["../main.ts","../toolbar_menu_instancer.ts","../components/blbvm.ts","../components/block_constructor.ts"],"packageJsons":["../../../package.json"]}
+{"version":"7.0.2","root":["../main.ts","../toolbar_menu_instancer.ts","../components/blbvm.ts","../components/block_constructor.ts","../components/block_shape_generator.ts"],"packageJsons":["../../../package.json"]}

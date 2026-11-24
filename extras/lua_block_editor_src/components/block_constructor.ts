@@ -1,87 +1,63 @@
 import { VirtualMachine, VirtualMachineParser } from './blbvm.js';
+import { BlockShape, BlockShapeGenerator, ShapeNotch, ShapeConnectorProfile, BlockLayoutCalculator, CBlockLayoutMetrics } from './block_shape_generator.js';
 
 export namespace BlockBuilderMachine {
     export const VM = new VirtualMachine.Machine({});
     export type OutputBlockTypes = CommandBlocks | OutputBlocks;
     export let CreatedBlocks: Block[] = [];
 
-    export type BlockBuilderEventMap = {
-        input: { block: Block; input: BlockInput; index: number; value: string | number | boolean };
-        change: { block: Block; reason: "input" | "connect" | "disconnect" | "create" | "destroy" | "position" };
-        position: { block: Block; x: number; y: number; phase: "drop" };
-        connect: { upper: Block; lower: Block; kind: "stack" | "reporter"; input_index?: number };
-        disconnect: { block: Block; detached: Block; kind: "stack" | "reporter"; input_index?: number };
+    export type WorkspaceChangeReason = "input" | "connect" | "disconnect" | "create" | "destroy" | "position" | "body-connect" | "body-disconnect";
+    export interface WorkspaceEventMap {
+        input: { block: Block; input_index: number; input: BlockInput };
+        change: { blocks: Block[]; reason: WorkspaceChangeReason };
+        position: { blocks: Block[] };
+        connect: { upper: Block; lower: Block };
+        disconnect: { upper?: Block; lower: Block };
         create: { block: Block };
         destroy: { block: Block };
-        compile: { blocks: Block[] };
-    };
+        compile: { blocks: Block[]; lua: string; error?: Error };
+    }
 
-    /** Small typed event emitter. on() returns an unsubscribe function. */
+    /** Typed workspace-wide event emitter. Kept on BlockBuilderMachine for compatibility. */
     export class EventEmitter<Events extends { [K in keyof Events]: unknown }> {
-        private readonly listeners = new Map<keyof Events, Set<(payload: Events[keyof Events]) => void>>();
-
+        private listeners = new Map<keyof Events, Set<(payload: Events[keyof Events]) => void>>();
         public on<K extends keyof Events>(event: K, callback: (payload: Events[K]) => void): () => void {
-            let eventListeners = this.listeners.get(event);
-            if (!eventListeners) {
-                eventListeners = new Set();
-                this.listeners.set(event, eventListeners);
-            }
-            eventListeners.add(callback as (payload: Events[keyof Events]) => void);
+            let set = this.listeners.get(event);
+            if (!set) { set = new Set(); this.listeners.set(event, set); }
+            set.add(callback as (payload: Events[keyof Events]) => void);
             return () => this.off(event, callback);
         }
-
         public once<K extends keyof Events>(event: K, callback: (payload: Events[K]) => void): () => void {
-            let unsubscribe: () => void;
-            unsubscribe = this.on(event, payload => {
-                unsubscribe();
-                callback(payload);
-            });
+            const unsubscribe = this.on(event, payload => { unsubscribe(); callback(payload); });
             return unsubscribe;
         }
-
         public off<K extends keyof Events>(event: K, callback: (payload: Events[K]) => void): void {
             this.listeners.get(event)?.delete(callback as (payload: Events[keyof Events]) => void);
         }
-
         public emit<K extends keyof Events>(event: K, payload: Events[K]): void {
-            for (const callback of [...(this.listeners.get(event) ?? [])]) {
-                callback(payload);
-            }
+            for (const callback of [...(this.listeners.get(event) ?? [])]) callback(payload);
         }
     }
 
-    export const WorkspaceEvents = new EventEmitter<BlockBuilderEventMap>();
+    export const WorkspaceEvents = new EventEmitter<WorkspaceEventMap>();
     let compile_queued = false;
-
-    /** Compile the live workspace after the current burst of edits settles. */
-    export function request_compile(): void {
+    function request_compile(): void {
         if (compile_queued) return;
         compile_queued = true;
         queueMicrotask(() => {
             compile_queued = false;
-            compile_workspace();
+            const blocks = CreatedBlocks.filter(block => block.element && !block.is_template);
+            try {
+                const lua = VirtualMachineParser.compile_workspace(blocks);
+                console.debug("[Lua Builder] Workspace compile succeeded.", { blockCount: blocks.length, lua });
+                WorkspaceEvents.emit("compile", { blocks, lua });
+            } catch (error) {
+                const compileError = error instanceof Error ? error : new Error(String(error));
+                console.error("[Lua Builder] Workspace compile failed.", compileError);
+                WorkspaceEvents.emit("compile", { blocks, lua: "", error: compileError });
+            }
         });
     }
-
-    export function compile_workspace(): void {
-        const blocks = CreatedBlocks.filter(block => block.element?.isConnected && !block.is_template);
-        for (const block of blocks) {
-            let virtual_block = VM.get_block(block.id);
-            if (!virtual_block) virtual_block = VM.inject_block(block);
-            VirtualMachineParser.parse_generation(virtual_block);
-        }
-
-        // Compile command stacks from their root blocks; reporters are parsed above
-        // as values and must not be treated as independent command stacks.
-        for (const block of blocks) {
-            if (block.type === CommandBlocks.REP || block.type === OutputBlocks.STRING || block.type === OutputBlocks.BOOL) continue;
-            if (block.get_parent_block()) continue;
-            VirtualMachineParser.compile_stack(block);
-        }
-
-        WorkspaceEvents.emit("compile", { blocks });
-    }
-
     WorkspaceEvents.on("change", () => request_compile());
     WorkspaceEvents.on("position", () => request_compile());
 
@@ -91,13 +67,15 @@ export namespace BlockBuilderMachine {
         END = 2,
         /** Expression/reporter-shaped block with value inputs and no stack notches. */
         REP = 3,
+        /** Statement block with one or more nested body cavities. */
+        C_BLOCK = 4,
     }
 
     // Keep output/value IDs distinct from command block IDs. Both enums are
     // passed as numbers at runtime, so overlapping values make type checks ambiguous.
     export enum OutputBlocks {
-        STRING = 4,
-        BOOL = 5,
+        STRING = 5,
+        BOOL = 6,
     }
 
     export enum InputTypes {
@@ -189,6 +167,16 @@ export namespace BlockBuilderMachine {
 
     export interface BlockConfig {
         geometry?: BlockGeometry;
+        /** Shape is resolved by Block itself; geometry can override its defaults. */
+        shape?: BlockShape;
+        /** Minimum open-body height when a C-block has no nested stack yet. */
+        body_height?: number;
+        /** Extra thickness/puff below the C-block lower rail (defaults to 4px). */
+        body_rail_puffiness?: number;
+        /** Desired X coordinate of the C-block's inner wall; nested stacks align flush to it. */
+        body_indent?: number;
+        /** Optional visible captions for indexed branch bodies, e.g. ['', 'else']. */
+        body_labels?: string[];
         fill: string;
         font: string;
         /**
@@ -206,11 +194,9 @@ export namespace BlockBuilderMachine {
     }
 
     export class Block {
-        public readonly Events = new EventEmitter<BlockBuilderEventMap>();
         public lua_op: string;
         public connecting: boolean;
         public block_notches: BlockNotch[];
-        public connections: ConnectorDefinition[];
         public element: SVGSVGElement | null;
         public inputs: BlockInput[];
         public label: string;
@@ -218,8 +204,12 @@ export namespace BlockBuilderMachine {
 
         // A block can have one block connected beneath it. The matching
         // parent reference lets any block find and move the whole stack.
+        private connections: ConnectorDefinition[];
         private parent_connection: Block | null = null;
         private readonly input_connections = new Map<number, Block>();
+        /** Real nested statement stacks owned by C-block body slots. */
+        private readonly body_connections = new Map<number, Block>();
+        private parent_body: { block: Block; index: number } | null = null;
         private parent_input: { block: Block; index: number } | null = null;
         /** True only for editable instances spawned from toolbox templates. */
         private is_toolbox_clone = false;
@@ -280,6 +270,7 @@ export namespace BlockBuilderMachine {
             return {
                 ...config,
                 template,
+                body_labels: config.body_labels ? [...config.body_labels] : undefined,
                 geometry: config.geometry ? {
                     ...config.geometry,
                     notch: { ...config.geometry.notch },
@@ -613,6 +604,7 @@ export namespace BlockBuilderMachine {
             } else {
                 previous.replaceWith(updated);
             }
+            this.layout_body_connections();
         }
 
         /**
@@ -818,16 +810,12 @@ export namespace BlockBuilderMachine {
             return width;
         }
 
-        public calculate_block_size(): BlockSize {
+        private calculate_header_size(): BlockSize {
             const layout = this.layout;
             const style = this.input_style;
             const geometry = this.get_geometry();
             const items = this.get_row_items();
             const contentWidth = this.measure_row(items);
-
-            // The body is driven by the row it holds, not a fixed 48px floor. The
-            // only remaining minimum is the one the geometry itself needs: room
-            // for both rounded ends and, when the block connects, the notch.
             const has_connectors = geometry.bottom_connector || geometry.top_notch;
             const notch_start = geometry.notch.offset ?? geometry.radius * 2;
             const minimumWidth = has_connectors
@@ -835,7 +823,6 @@ export namespace BlockBuilderMachine {
                 : geometry.radius * 2;
             const minimumHeight = geometry.radius * 2 +
                 (geometry.bottom_connector ? geometry.notch.depth : 0);
-
             const textHeight = this.get_font_size(this.params.font) + style.padding.y * 2;
             const rowHeight = Math.max(textHeight, items.reduce(
                 (maximum, item) => Math.max(maximum, this.get_row_item_height(item)), 0,
@@ -847,85 +834,204 @@ export namespace BlockBuilderMachine {
             };
         }
 
+        private get_configured_body_slot_indices(): number[] {
+            const indices = new Set<number>(this.body_connections.keys());
+            for (const match of this.lua_op.matchAll(/\{body-(\d+)\}/g)) {
+                const index = Number(match[1]);
+                if (Number.isSafeInteger(index) && index >= 0) indices.add(index);
+            }
+            const maximum = Math.max(0, ...indices);
+            return Array.from({ length: maximum + 1 }, (_unused, index) => index);
+        }
+
+        private get_body_branch_label(index: number): string {
+            const configured = this.params.body_labels?.[index];
+            if (configured !== undefined) return configured;
+            if (index === 0) return "";
+
+            const placeholders = [...this.lua_op.matchAll(/\{body-(\d+)\}/g)];
+            const current = placeholders.find(match => Number(match[1]) === index);
+            if (!current || current.index === undefined) return "";
+            const previousMatches = placeholders.filter(
+                match => match.index !== undefined && match.index < current.index!,
+            );
+            const previous = previousMatches[previousMatches.length - 1];
+            const between = this.lua_op.slice(
+                previous?.index !== undefined ? previous.index + previous[0].length : 0,
+                current.index,
+            );
+            const branchMatches = [...between.matchAll(/\b(elseif|else)\b/gi)];
+            return branchMatches[branchMatches.length - 1]?.[1] ?? "";
+        }
+
+        private get_body_stack_content_height(index: number): number {
+            const root = this.body_connections.get(index);
+            if (!root) return 0;
+            let height = 0;
+            for (const member of root.get_stack_members()) {
+                // Stack members overlap at connector baselines. Each member adds
+                // its main body height; only the final member contributes a bottom
+                // connector beyond that baseline. The C cavity's inward notch must
+                // terminate at the end of that connector, not at its starting edge.
+                height += member.calculate_block_size().height;
+            }
+            const tail = root.get_stack_tail();
+            const tailSize = tail.calculate_block_size();
+            const tailGeometry = tail.get_geometry();
+            const tailNotch = tail.get_notch_layout(tailSize, tail.params.stroke_width ?? 1.5);
+            if (tailGeometry.bottom_connector && tailNotch.enabled) {
+                height += tailGeometry.notch.depth;
+            }
+            return height;
+        }
+
+        private get_body_stack_content_width(index: number): number {
+            const root = this.body_connections.get(index);
+            if (!root) return 0;
+            const bounds = root.get_stack_horizontal_metrics();
+            return Math.max(0, bounds.max_x - bounds.min_x);
+        }
+
+        /** Horizontal bounds of a connected stack, measured from its root element. */
+        private get_stack_horizontal_metrics(): { min_x: number; max_x: number } {
+            const rootLeft = Number.parseFloat(this.element?.style.left ?? "0") || 0;
+            let min_x = 0;
+            let max_x = 0;
+            for (const member of this.get_stack_members()) {
+                const memberLeft = Number.parseFloat(member.element?.style.left ?? "0") || 0;
+                const relativeLeft = memberLeft - rootLeft;
+                min_x = Math.min(min_x, relativeLeft);
+                max_x = Math.max(max_x, relativeLeft + member.get_render_size().width);
+            }
+            return { min_x, max_x };
+        }
+
+        private get_body_stack_notch_offset(index: number, side: "top" | "bottom"): number | undefined {
+            const root = this.body_connections.get(index);
+            if (!root) return undefined;
+            const block = side === "top" ? root : root.get_stack_tail();
+            const notch = block.get_notch_layout(block.calculate_block_size(), block.params.stroke_width ?? 1.5);
+            if (!notch.enabled) return undefined;
+
+            // Notches are measured from the member's own left edge, but the
+            // calculator positions them from the stack's combined left edge.
+            const rootLeft = Number.parseFloat(root.element?.style.left ?? "0") || 0;
+            const memberLeft = Number.parseFloat(block.element?.style.left ?? "0") || 0;
+            const stackMinX = root.get_stack_horizontal_metrics().min_x;
+            return memberLeft - rootLeft - stackMinX + notch.start;
+        }
+
+        /** Exact connector profile used by a branch's first/last statement. */
+        private get_body_stack_connector_profile(index: number, side: "top" | "bottom"): ShapeConnectorProfile | undefined {
+            const root = this.body_connections.get(index);
+            if (!root) return undefined;
+            const block = side === "top" ? root : root.get_stack_tail();
+            const geometry = block.get_geometry();
+            const notch = block.get_notch_layout(block.calculate_block_size(), block.params.stroke_width ?? 1.5);
+            if (!notch.enabled) return undefined;
+            return {
+                width: geometry.notch.width,
+                depth: geometry.notch.depth,
+                radius: notch.radius,
+            };
+        }
+
+        /** One calculator result drives SVG shape, branch placement, dimensions and hit-testing. */
+        private get_body_layout_metrics(header = this.calculate_header_size()): CBlockLayoutMetrics {
+            const layout = this.layout;
+            const geometry = this.get_geometry();
+            const indices = this.get_configured_body_slot_indices();
+            const labels = indices.map(index => this.get_body_branch_label(index));
+            const labelHeight = this.get_font_size(this.params.font) + this.input_style.padding.y * 2;
+            const labelWidth = (label: string): number => label
+                ? this.get_segment_width({
+                    content: label,
+                    style: { bold: false, italic: false, decoration: "", font_family: null },
+                })
+                : 0;
+
+            return BlockLayoutCalculator.calculate_c_block({
+                header,
+                geometry,
+                padding: layout.padding,
+                spacing: layout.spacing,
+                stroke_width: this.params.stroke_width ?? 1.5,
+                body_indent: this.params.body_indent,
+                minimum_body_height: Math.max(24, this.params.body_height ?? 48),
+                minimum_connected_body_height: 24,
+                body_rail_puffiness: this.params.body_rail_puffiness,
+                body_content_heights: indices.map(index => this.get_body_stack_content_height(index)),
+                body_content_width: Math.max(0, ...indices.map(index => this.get_body_stack_content_width(index))),
+                branch_label_heights: labels.map((label, index) => index > 0 && label ? labelHeight : 0),
+                branch_label_widths: labels.map((label, index) => index > 0 ? labelWidth(label) : 0),
+                top_notch_offsets: indices.map(index => this.get_body_stack_notch_offset(index, "top")),
+                bottom_notch_offsets: indices.map(index => this.get_body_stack_notch_offset(index, "bottom")),
+                top_profiles: indices.map(index => this.get_body_stack_connector_profile(index, "top")),
+                bottom_profiles: indices.map(index => this.get_body_stack_connector_profile(index, "bottom")),
+            });
+        }
+
+        public calculate_block_size(): BlockSize {
+            const header = this.calculate_header_size();
+            if (this.get_shape() !== BlockShape.C_BLOCK) return header;
+            return this.get_body_layout_metrics(header).size;
+        }
+
         private get_notch_layout(size: BlockSize, strokeWidth: number): { start: number; end: number; radius: number; enabled: boolean } {
             const geometry = this.get_geometry();
-
-            const radius = Math.min(geometry.radius, size.height / 2, size.width / 2);
-            const notchRadius = Math.max(0, Math.min(radius, geometry.notch.depth / 2, geometry.notch.width / 2));
-
-            const minimumStart = Math.max(radius * 2, radius + notchRadius, radius + strokeWidth);
-            const start = Math.max(minimumStart, geometry.notch.offset ?? minimumStart);
-            const end = Math.min(start + geometry.notch.width * 2, size.width - radius - notchRadius);
-
+            const profile = BlockShapeGenerator.resolve_connector_profile(
+                size.width,
+                size.height,
+                geometry.radius,
+                geometry.notch,
+                strokeWidth,
+            );
             return {
-                start,
-                end,
-                radius: notchRadius,
-                enabled: end - start > notchRadius * 2,
+                start: profile.start,
+                end: profile.end,
+                radius: profile.radius,
+                enabled: profile.enabled,
+            };
+        }
+
+        /** Generate the SVG path directly from this Block's configuration and size.
+         * Public so callers can request shape geometry from a Block instance.
+         */
+        public generate_shape(size: BlockSize = this.calculate_block_size(), strokeWidth = this.params.stroke_width ?? 1.5): string {
+            const geometry = this.get_geometry();
+            const shape = this.get_shape();
+            const anchors: ShapeNotch[] = [];
+            const body = shape === BlockShape.C_BLOCK
+                ? this.get_body_layout_metrics(this.calculate_header_size())
+                : null;
+            const path = BlockShapeGenerator.generate_path({
+                shape, width: size.width, height: size.height, radius: geometry.radius,
+                notch: geometry.notch, top_notch: geometry.top_notch,
+                bottom_connector: geometry.bottom_connector, stroke_width: strokeWidth,
+                body_indent: body?.body_left ?? this.params.body_indent,
+                body_slots: body?.body_slots,
+            }, anchors);
+            this.block_notches = anchors.map(anchor => ({ side: anchor.side, position: anchor.position }));
+            return path;
+        }
+
+        /** Bounds for one indexed branch cavity, in this block's SVG coordinates. */
+        public get_body_drop_bounds(index = 0): { left: number; top: number; right: number; bottom: number } | null {
+            if (this.get_shape() !== BlockShape.C_BLOCK) return null;
+            const size = this.calculate_block_size();
+            const body = this.get_body_layout_metrics(this.calculate_header_size());
+            const slot = body.body_slots.find(item => item.index === index);
+            if (!slot) return null;
+            return {
+                left: body.body_left,
+                top: Math.max(0, slot.top - this.layout.padding.y - this.layout.spacing),
+                right: size.width,
+                bottom: slot.bottom,
             };
         }
 
         private construct_block_contents(size: BlockSize, strokeWidth: number): string {
-            const geometry = this.get_geometry();
-
-            const { width, height } = size;
-            const { depth } = geometry.notch;
-            const outerRadius = Math.min(geometry.radius, height / 2, width / 2);
-            const notch = this.get_notch_layout(size, strokeWidth);
-            const commands: string[] = [];
-
-            commands.push(`M 0 ${outerRadius}`);
-            commands.push(`L 0 ${height - outerRadius}`);
-            commands.push(`Q 0 ${height} ${outerRadius} ${height}`);
-
-            this.block_notches = [];
-
-            if (geometry.bottom_connector && notch.enabled) {
-                const { start, end, radius } = notch;
-
-                this.block_notches.push({
-                    side: "bottom",
-                    position: { x: (start + end) / 2, y: height },
-                });
-
-                commands.push(`L ${start - radius} ${height}`);
-                commands.push(`Q ${start} ${height} ${start} ${height + radius}`);
-                commands.push(`L ${start} ${height + depth - radius}`);
-                commands.push(`Q ${start} ${height + depth} ${start + radius} ${height + depth}`);
-                commands.push(`L ${end - radius} ${height + depth}`);
-                commands.push(`Q ${end} ${height + depth} ${end} ${height + depth - radius}`);
-                commands.push(`L ${end} ${height + radius}`);
-                commands.push(`Q ${end} ${height} ${end + radius} ${height}`);
-            }
-
-            commands.push(`L ${width - outerRadius} ${height}`);
-            commands.push(`Q ${width} ${height} ${width} ${height - outerRadius}`);
-            commands.push(`L ${width} ${outerRadius}`);
-            commands.push(`Q ${width} 0 ${width - outerRadius} 0`);
-
-            if (geometry.top_notch && notch.enabled) {
-                const { start, end, radius } = notch;
-
-                this.block_notches.push({
-                    side: "top",
-                    position: { x: (start + end) / 2, y: 0 },
-                });
-
-                commands.push(`L ${end + radius} 0`);
-                commands.push(`Q ${end} 0 ${end} ${radius}`);
-                commands.push(`L ${end} ${depth - radius}`);
-                commands.push(`Q ${end} ${depth} ${end - radius} ${depth}`);
-                commands.push(`L ${start + radius} ${depth}`);
-                commands.push(`Q ${start} ${depth} ${start} ${depth - radius}`);
-                commands.push(`L ${start} ${radius}`);
-                commands.push(`Q ${start} 0 ${start - radius} 0`);
-            }
-
-            commands.push(`L ${outerRadius} 0`);
-            commands.push(`Q 0 0 0 ${outerRadius}`);
-            commands.push("Z");
-
-            return commands.join("\n");
+            return this.generate_shape(size, strokeWidth);
         }
 
         private create_input_element(input: BlockInput, x: number, y: number, index: number): SVGGElement {
@@ -1074,10 +1180,13 @@ export namespace BlockBuilderMachine {
                     this.refresh_input_layout(element, element.value);
                 }
 
-                this.Events.emit("input", { block: this, input, index, value: input.content });
-                WorkspaceEvents.emit("input", { block: this, input, index, value: input.content });
-                this.Events.emit("change", { block: this, reason: "input" });
-                WorkspaceEvents.emit("change", { block: this, reason: "input" });
+                BlockBuilderMachine.WorkspaceEvents.emit("input", { block: this, input_index: index, input });
+                BlockBuilderMachine.WorkspaceEvents.emit("change", { blocks: [this], reason: "input" });
+                console.debug("Refreshing Block...", this);
+
+                let VirtualBlock = VM.get_block(this.id); 
+                if (!VirtualBlock) VirtualBlock = VM.inject_block(this);
+                VirtualMachineParser.parse_generation(VirtualBlock);
 
                 // Typing changes the block's own size, so the content readout has to
                 // follow instead of waiting for the next drag to re-measure it.
@@ -1087,10 +1196,6 @@ export namespace BlockBuilderMachine {
             element.addEventListener("change", () => {
                 if (input.type === InputTypes.BOOL) {
                     input.content = element.checked;
-                    this.Events.emit("input", { block: this, input, index, value: input.content });
-                    WorkspaceEvents.emit("input", { block: this, input, index, value: input.content });
-                    this.Events.emit("change", { block: this, reason: "input" });
-                    WorkspaceEvents.emit("change", { block: this, reason: "input" });
                 }
 
                 BlockWorkspaceEditor.refresh_content_bounds();
@@ -1225,10 +1330,13 @@ export namespace BlockBuilderMachine {
 
             let x = layout.padding.x;
 
+            const headerWidth = this.get_shape() === BlockShape.C_BLOCK
+                ? this.calculate_header_size().width
+                : size.width;
             if (layout.alignment === "center") {
-                x = (size.width - contentWidth) / 2;
+                x = (headerWidth - contentWidth) / 2;
             } else if (layout.alignment === "right") {
-                x = size.width - layout.padding.x - contentWidth;
+                x = headerWidth - layout.padding.x - contentWidth;
             }
 
             const labelHeight = this.get_font_size(this.params.font) + style.padding.y * 2;
@@ -1239,7 +1347,9 @@ export namespace BlockBuilderMachine {
                 (maximum, item) => Math.max(maximum, this.get_row_item_height(item)),
                 labelHeight,
             );
-            const contentY = (size.height - contentHeight) / 2;
+            const contentY = this.get_shape() === BlockShape.C_BLOCK
+                ? layout.padding.y + Math.max(0, (this.calculate_header_size().height - layout.padding.y * 2 - contentHeight) / 2)
+                : (size.height - contentHeight) / 2;
 
             for (let index = 0; index < items.length; index++) {
                 const item = items[index];
@@ -1257,6 +1367,18 @@ export namespace BlockBuilderMachine {
 
                 x += this.get_row_item_width(item);
                 if (index < items.length - 1) x += this.get_row_gap(item, items[index + 1]);
+            }
+
+            if (this.get_shape() === BlockShape.C_BLOCK) {
+                const body = this.get_body_layout_metrics(this.calculate_header_size());
+                for (const branch of body.branch_labels) {
+                    const label = this.get_body_branch_label(branch.index);
+                    if (!label) continue;
+                    svg.appendChild(this.create_label_element({
+                        content: label,
+                        style: { bold: false, italic: false, decoration: "", font_family: null },
+                    }, body.content_left + strokeOffset, branch.text_top + strokeOffset));
+                }
             }
 
             svg.classList.add("block-vector-graphics");
@@ -1283,12 +1405,8 @@ export namespace BlockBuilderMachine {
             // the same Block more than once in the workspace.
             if (!BlockBuilderMachine.CreatedBlocks.includes(this)) {
                 BlockBuilderMachine.CreatedBlocks.push(this);
-                if (!this.is_template) {
-                    this.Events.emit("create", { block: this });
-                    WorkspaceEvents.emit("create", { block: this });
-                    this.Events.emit("change", { block: this, reason: "create" });
-                    WorkspaceEvents.emit("change", { block: this, reason: "create" });
-                }
+                BlockBuilderMachine.WorkspaceEvents.emit("create", { block: this });
+                BlockBuilderMachine.WorkspaceEvents.emit("change", { blocks: [this], reason: "create" });
             }
 
             this.disable_text_selection();
@@ -1305,12 +1423,24 @@ export namespace BlockBuilderMachine {
             // Hand the socket children over before tearing anything down. Clearing
             // the map first stops each child's destroy() from rebuilding this block
             // (and re-registering it in CreatedBlocks) once per reporter.
+            const bodyRoots = [...this.body_connections.values()];
+            this.body_connections.clear();
+            for (const root of bodyRoots) { root.parent_body = null; }
+
             const children = [...this.input_connections.values()];
             this.input_connections.clear();
 
             for (const child of children) {
                 child.parent_input = null;
                 child.destroy();
+            }
+
+            const bodyParent = this.parent_body;
+            if (bodyParent) {
+                bodyParent.block.body_connections.delete(bodyParent.index);
+                this.parent_body = null;
+                bodyParent.block.refresh_render_preserving_position();
+                bodyParent.block.layout_body_connections();
             }
 
             const inputParent = this.parent_input;
@@ -1325,13 +1455,8 @@ export namespace BlockBuilderMachine {
             BlockBuilderMachine.CreatedBlocks = BlockBuilderMachine.CreatedBlocks.filter(
                 (block: Block) => block !== this,
             );
-
-            if (!this.is_template) {
-                this.Events.emit("destroy", { block: this });
-                WorkspaceEvents.emit("destroy", { block: this });
-                this.Events.emit("change", { block: this, reason: "destroy" });
-                WorkspaceEvents.emit("change", { block: this, reason: "destroy" });
-            }
+            BlockBuilderMachine.WorkspaceEvents.emit("destroy", { block: this });
+            BlockBuilderMachine.WorkspaceEvents.emit("change", { blocks: [this], reason: "destroy" });
 
             this.element?.remove();
             this.measurement_svg?.remove();
@@ -1342,13 +1467,73 @@ export namespace BlockBuilderMachine {
             this.block_notches = [];
         }
 
+        private get_shape(): BlockShape {
+            return this.params.shape ?? (this.type === CommandBlocks.HAT
+                ? BlockShape.HAT : this.type === CommandBlocks.C_BLOCK
+                    ? BlockShape.C_BLOCK : this.is_reporter() ? BlockShape.REPORTER : BlockShape.NORMAL);
+        }
+
+        private layout_body_connections(): void {
+            if (!this.element || this.get_shape() !== BlockShape.C_BLOCK) return;
+            const ownerLeft = Number.parseFloat(this.element.style.left || "0");
+            const ownerTop = Number.parseFloat(this.element.style.top || "0");
+            const body = this.get_body_layout_metrics(this.calculate_header_size());
+            for (const [index, root] of this.body_connections) {
+                const slot = body.body_slots.find(item => item.index === index);
+                if (!slot) continue;
+                // Align the union of all stack members with the cavity wall.
+                // A wider downstream statement may sit left of the root because
+                // stack connectors are centred; shifting by min_x keeps the whole
+                // connected stack inside the opening without a phantom left gap.
+                const targetX = ownerLeft + body.content_left - root.get_stack_horizontal_metrics().min_x;
+                const targetY = ownerTop + slot.top;
+                const rootX = Number.parseFloat(root.element?.style.left || "0");
+                const rootY = Number.parseFloat(root.element?.style.top || "0");
+                // move_blocks_by() accepts screen pixels, while these positions
+                // are workspace CSS units. Convert once so body placement remains
+                // exact at every workspace zoom level.
+                const scale = BlockWorkspaceEditor.get_workspace_scale();
+                root.move_blocks_by(
+                    root.collect_drag_blocks(),
+                    (targetX - rootX) * scale,
+                    (targetY - rootY) * scale,
+                );
+            }
+        }
+
+        public get_body_stack(index = 0): Block | null { return this.body_connections.get(index) ?? null; }
+        public get_body_indices(): number[] { return [...this.body_connections.keys()]; }
+        public get_body_slot_indices(): number[] { return this.get_configured_body_slot_indices(); }
+
+        public attach_body(root: Block, index = 0): boolean {
+            if (this.get_shape() !== BlockShape.C_BLOCK || root.is_reporter() || !root.has_top_notch() || root === this ||
+                root.parent_connection || root.parent_input || root.parent_body ||
+                !Number.isSafeInteger(index) || index < 0) return false;
+            if (this.body_connections.has(index)) return false;
+            // Prevent a body stack from containing its owning C-block.
+            if (root.collect_segment_blocks().includes(this)) return false;
+            this.body_connections.set(index, root);
+            root.parent_body = { block: this, index };
+            this.refresh_render_preserving_position();
+            this.layout_body_connections();
+            BlockBuilderMachine.WorkspaceEvents.emit("connect", { upper: this, lower: root });
+            BlockBuilderMachine.WorkspaceEvents.emit("change", { blocks: [this, root], reason: "body-connect" });
+            return true;
+        }
+
+        public detach_body(index = 0): Block | null {
+            const root = this.body_connections.get(index);
+            if (!root) return null;
+            this.body_connections.delete(index);
+            root.parent_body = null;
+            this.refresh_render_preserving_position();
+            BlockBuilderMachine.WorkspaceEvents.emit("disconnect", { upper: this, lower: root });
+            BlockBuilderMachine.WorkspaceEvents.emit("change", { blocks: [this, root], reason: "body-disconnect" });
+            return root;
+        }
+
         private get_geometry(): BlockGeometry {
-            const geometry = this.params.geometry ?? {
-                radius: 5,
-                notch: { width: 14, depth: 8 },
-                top_notch: false,
-                bottom_connector: false,
-            };
+            const geometry = this.params.geometry ?? BlockShapeGenerator.default_geometry(this.get_shape());
 
             if (this.embed_radius === null) return geometry;
 
@@ -1396,10 +1581,16 @@ export namespace BlockBuilderMachine {
             const visited = new Set<Block>();
 
             while (current.parent_connection && !visited.has(current.parent_connection)) {
-                visited.add(current); current = current.parent_connection;
+                visited.add(current);
+                current = current.parent_connection;
             }
 
             return current;
+        }
+
+        /** The C-block that owns the root of this statement stack, if any. */
+        private get_enclosing_body_owner(): Block | null {
+            return this.get_stack_root().parent_body?.block ?? null;
         }
 
         /** Return the tail of the chain beginning at this block (not its ancestor root). */
@@ -1445,10 +1636,33 @@ export namespace BlockBuilderMachine {
                 blocks.push(block);
 
                 for (const child of block.input_connections.values()) visit(child);
+                for (const bodyRoot of block.body_connections.values()) visit(bodyRoot);
             };
 
             for (const block of this.get_stack_members()) visit(block);
 
+            return blocks;
+        }
+
+        /** Blocks that physically travel with a dragged statement stack.
+         * Reporter values are excluded because they move inside their foreignObject;
+         * nested C-block body stacks are separate workspace SVGs and must travel.
+         */
+        private collect_drag_blocks(): Block[] {
+            const blocks: Block[] = [];
+            const seen = new Set<Block>();
+
+            const visit_stack = (root: Block): void => {
+                let current: Block | null = root;
+                while (current && !seen.has(current)) {
+                    seen.add(current);
+                    blocks.push(current);
+                    for (const bodyRoot of current.body_connections.values()) visit_stack(bodyRoot);
+                    current = current.get_next_block();
+                }
+            };
+
+            visit_stack(this);
             return blocks;
         }
 
@@ -1479,18 +1693,23 @@ export namespace BlockBuilderMachine {
 
             this.connections.push(connector);
             lower_block.parent_connection = this;
-
-            this.Events.emit("connect", { upper: this, lower: lower_block, kind: "stack" });
-            WorkspaceEvents.emit("connect", { upper: this, lower: lower_block, kind: "stack" });
-            this.Events.emit("change", { block: this, reason: "connect" });
-            lower_block.Events.emit("change", { block: lower_block, reason: "connect" });
-            WorkspaceEvents.emit("change", { block: this, reason: "connect" });
+            BlockBuilderMachine.WorkspaceEvents.emit("connect", { upper: this, lower: lower_block });
+            BlockBuilderMachine.WorkspaceEvents.emit("change", { blocks: [this, lower_block], reason: "connect" });
+            const bodyOwner = this.get_enclosing_body_owner();
+            if (bodyOwner) {
+                bodyOwner.refresh_render_preserving_position();
+                bodyOwner.layout_body_connections();
+            }
 
             return connector;
         }
 
         /** Remove a specific link, or detach this block from both sides. */
         public remove_connectors(connection?: Block): void {
+            // Capture this before severing a parent link: when a middle block is
+            // pulled out of a C-body, its new stack root no longer points at the
+            // body owner, but the old body still needs to shrink.
+            const bodyOwnerBefore = this.get_enclosing_body_owner();
             const outgoing = this.connections.filter((item: ConnectorDefinition) =>
                 connection ? item.connection === connection : true,
             );
@@ -1498,10 +1717,6 @@ export namespace BlockBuilderMachine {
             for (const item of outgoing) {
                 if (item.connection.parent_connection === this) {
                     item.connection.parent_connection = null;
-                    this.Events.emit("disconnect", { block: this, detached: item.connection, kind: "stack" });
-                    WorkspaceEvents.emit("disconnect", { block: this, detached: item.connection, kind: "stack" });
-                    this.Events.emit("change", { block: this, reason: "disconnect" });
-                    WorkspaceEvents.emit("change", { block: this, reason: "disconnect" });
                 }
             }
 
@@ -1513,12 +1728,19 @@ export namespace BlockBuilderMachine {
                 const parent = this.parent_connection;
 
                 if (parent) {
+                    BlockBuilderMachine.WorkspaceEvents.emit("disconnect", { upper: parent, lower: this });
+                    BlockBuilderMachine.WorkspaceEvents.emit("change", { blocks: [parent, this], reason: "disconnect" });
                     parent.connections = parent.connections.filter(
                         (item: ConnectorDefinition) => item.connection !== this,
                     );
                 }
 
                 this.parent_connection = null;
+            }
+            const bodyOwner = bodyOwnerBefore ?? this.get_enclosing_body_owner();
+            if (bodyOwner) {
+                bodyOwner.refresh_render_preserving_position();
+                bodyOwner.layout_body_connections();
             }
         }
 
@@ -1638,12 +1860,21 @@ export namespace BlockBuilderMachine {
             // stack visually breaks apart.
             const height_delta = updated.getBoundingClientRect().height - previous_height;
             if (Math.abs(height_delta) > 0.5) {
-                const downstream = this.get_stack_members().slice(1);
-                if (downstream.length > 0) this.move_blocks_by(downstream, 0, height_delta);
+                const downstream = this.get_stack_members().slice(1)
+                    .flatMap(block => block.collect_drag_blocks());
+                if (downstream.length > 0) this.move_blocks_by([...new Set(downstream)], 0, height_delta);
             }
 
-            // If this block is itself a reporter inside another BLOCK input,
-            // propagate its new dimensions all the way up the containment chain.
+            // Reposition any body stacks owned by this C-block after its SVG size
+            // changes, then propagate a changed body-stack size to its owning C-block.
+            this.layout_body_connections();
+            const bodyOwner = this.get_enclosing_body_owner();
+            if (bodyOwner && !visited.has(bodyOwner)) {
+                bodyOwner.refresh_render_preserving_position(visited);
+                bodyOwner.layout_body_connections();
+            }
+
+            // Reporter dimensions still propagate through BLOCK input containment.
             this.parent_input?.block.refresh_render_preserving_position(visited);
         }
 
@@ -1674,10 +1905,6 @@ export namespace BlockBuilderMachine {
 
             parentInput.block.input_connections.delete(parentInput.index);
             this.parent_input = null;
-            parentInput.block.Events.emit("disconnect", { block: parentInput.block, detached: this, kind: "reporter", input_index: parentInput.index });
-            WorkspaceEvents.emit("disconnect", { block: parentInput.block, detached: this, kind: "reporter", input_index: parentInput.index });
-            parentInput.block.Events.emit("change", { block: parentInput.block, reason: "disconnect" });
-            WorkspaceEvents.emit("change", { block: parentInput.block, reason: "disconnect" });
             element.remove();
             workspace.appendChild(element);
 
@@ -1843,21 +2070,64 @@ export namespace BlockBuilderMachine {
 
                 previous.parent_input = null;
                 target.input_connections.delete(index);
-                target.Events.emit("disconnect", { block: target, detached: previous, kind: "reporter", input_index: index });
-                WorkspaceEvents.emit("disconnect", { block: target, detached: previous, kind: "reporter", input_index: index });
             }
 
             target.input_connections.set(index, reporter);
             reporter.parent_input = { block: target, index };
-            target.Events.emit("connect", { upper: target, lower: reporter, kind: "reporter", input_index: index });
-            WorkspaceEvents.emit("connect", { upper: target, lower: reporter, kind: "reporter", input_index: index });
-            target.Events.emit("change", { block: target, reason: "connect" });
-            WorkspaceEvents.emit("change", { block: target, reason: "connect" });
             target.refresh_render_preserving_position();
             return true;
         }
 
         /** Find the closest legal stack connection without changing the graph. */
+        private find_body_drop_target(
+            source_root: Block,
+            client_x: number,
+            client_y: number,
+        ): { owner: Block; index: number; delta_x: number; delta_y: number } | null {
+            if (source_root.is_reporter() || !source_root.has_top_notch()) return null;
+            const sourceElement = source_root.element;
+            if (!sourceElement?.isConnected) return null;
+            const sourceRect = sourceElement.getBoundingClientRect();
+            const sourceBounds = source_root.get_stack_horizontal_metrics();
+            const sourceSegment = new Set(source_root.collect_segment_blocks());
+            const candidates = BlockBuilderMachine.CreatedBlocks.filter(block => block !== source_root &&
+                block.get_shape() === BlockShape.C_BLOCK && block.element?.isConnected &&
+                !block.parent_input && !block.parent_body &&
+                !sourceSegment.has(block));
+            for (const owner of candidates) {
+                const rect = owner.element!.getBoundingClientRect();
+                const ownerRenderSize = owner.get_render_size();
+                const scaleX = rect.width / Math.max(1, ownerRenderSize.width);
+                const scaleY = rect.height / Math.max(1, ownerRenderSize.height);
+                const localX = (client_x - rect.left) / Math.max(0.0001, scaleX);
+                const localY = (client_y - rect.top) / Math.max(0.0001, scaleY);
+                for (const index of owner.get_body_slot_indices()) {
+                    if (owner.body_connections.has(index)) continue;
+                    const bounds = owner.get_body_drop_bounds(index);
+                    if (!bounds) continue;
+                    if (localX >= bounds.left && localX <= bounds.right &&
+                        localY >= bounds.top && localY <= bounds.bottom) {
+                        const body = owner.get_body_layout_metrics(owner.calculate_header_size());
+                        const slot = body.body_slots.find(item => item.index === index);
+                        if (!slot) continue;
+
+                        // This is the exact position layout_body_connections() will
+                        // use after attach_body(). Preview and committed placement
+                        // therefore share one origin and one stack-bound calculation.
+                        const targetX = rect.left + (body.content_left - sourceBounds.min_x) * scaleX;
+                        const targetY = rect.top + slot.top * scaleY;
+                        return {
+                            owner,
+                            index,
+                            delta_x: targetX - sourceRect.left,
+                            delta_y: targetY - sourceRect.top,
+                        };
+                    }
+                }
+            }
+            return null;
+        }
+
         private find_stack_drop_plan(source_root: Block): {
             upper: Block;
             lower: Block;
@@ -1947,7 +2217,7 @@ export namespace BlockBuilderMachine {
         private try_connect_stack(source_root: Block): boolean {
             // Capture only the dragged segment before linking; after insertion both
             // sides become one stack, and moving the merged members would move the target too.
-            const source_blocks = source_root.get_stack_members();
+            const source_blocks = source_root.collect_drag_blocks();
             const plan = source_root.find_stack_drop_plan(source_root);
             if (!plan || !plan.upper.insert_connectors(plan.lower)) return false;
 
@@ -1975,6 +2245,10 @@ export namespace BlockBuilderMachine {
             const removed = new Set<Block>();
 
             for (const block of segment) {
+                // Dragged instances are marked as toolbox clones; they are not
+                // templates themselves. Checking is_template here meant this Set
+                // stayed empty, so dropping a clone back on the toolbox did not
+                // delete anything.
                 if (!block.is_toolbox_clone) continue;
 
                 const container = block.parent_input?.block ?? block.parent_connection;
@@ -2009,11 +2283,13 @@ export namespace BlockBuilderMachine {
             dragged: Block[],
             plan:
                 | { kind: "stack"; delta_x: number; delta_y: number }
+                | { kind: "body"; delta_x: number; delta_y: number }
                 | { kind: "reporter-input"; delta_x: number; delta_y: number; target?: Block }
                 | { kind: "toolbox-return"; delta_x: number; delta_y: number },
         ): void {
             switch (plan.kind) {
                 case "stack":
+                case "body":
                 case "reporter-input":
                 case "toolbox-return": {
                     if (!this.drag_preview_layer) {
@@ -2039,9 +2315,11 @@ export namespace BlockBuilderMachine {
 
                     const layer = this.drag_preview_layer;
                     layer.replaceChildren();
+                    layer.dataset.blockDropKind = plan.kind;
 
-                    // Reporter drops preview only the reporter being inserted;
-                    // stack drops preview every block in the dragged segment.
+                    // Every connection type uses the same renderer. Reporter drops
+                    // preview only the reporter; stack/body drops preview the whole
+                    // dragged segment, including nested C-block body stacks.
                     const previewBlocks = plan.kind === "reporter-input" ? dragged.slice(0, 1) : dragged;
 
                     // Mimic the drop: the ghost is drawn with the target input's
@@ -2149,6 +2427,13 @@ export namespace BlockBuilderMachine {
             event.stopPropagation();
             this.detach_from_input();
 
+            // A body root is a true movable connection, not trapped inside its
+            // owner. Dragging it out releases the body slot before the gesture.
+            if (this.parent_body) {
+                const bodyOwner = this.parent_body.block;
+                bodyOwner.detach_body(this.parent_body.index);
+            }
+
             // Detach at the exact block the user grabbed. The blocks above stay
             // where they are; this block and every descendant become the dragged
             // segment. This is the same directional behavior as Blockly stacks.
@@ -2158,11 +2443,11 @@ export namespace BlockBuilderMachine {
             }
 
             const root = this;
-            const stack = this.get_stack_members();
+            const draggedSegment = this.collect_drag_blocks();
             const startX = event.clientX;
             const startY = event.clientY;
 
-            const snapshots = stack.flatMap((block, index) => {
+            const snapshots = draggedSegment.flatMap((block, index) => {
                 const blockElement = block.element;
                 const parent = blockElement?.parentElement;
                 if (!blockElement || !parent) return [];
@@ -2211,15 +2496,24 @@ export namespace BlockBuilderMachine {
 
                 if (moved) {
                     if (BlockWorkspaceEditor.is_point_in_toolbox(moveEvent.clientX, moveEvent.clientY) && root.is_toolbox_clone) {
-                        root.render_drop_preview(root.is_reporter() ? [root] : stack, { kind: "toolbox-return", delta_x: 0, delta_y: 0 });
+                        root.render_drop_preview(root.is_reporter() ? [root] : draggedSegment, { kind: "toolbox-return", delta_x: 0, delta_y: 0 });
                     } else if (root.is_reporter()) {
                         const plan = root.find_reporter_input_drop_plan(root, moveEvent.clientX, moveEvent.clientY);
                         if (plan) root.render_drop_preview([root], plan);
                         else root.clear_stack_preview();
                     } else {
-                        const plan = root.find_stack_drop_plan(root);
-                        if (plan) root.render_drop_preview(stack, { kind: "stack", ...plan });
-                        else root.clear_stack_preview();
+                        const bodyTarget = root.find_body_drop_target(root, moveEvent.clientX, moveEvent.clientY);
+                        if (bodyTarget) {
+                            root.render_drop_preview(draggedSegment, {
+                                kind: "body",
+                                delta_x: bodyTarget.delta_x,
+                                delta_y: bodyTarget.delta_y,
+                            });
+                        } else {
+                            const plan = root.find_stack_drop_plan(root);
+                            if (plan) root.render_drop_preview(draggedSegment, { kind: "stack", ...plan });
+                            else root.clear_stack_preview();
+                        }
                     }
                 }
 
@@ -2237,36 +2531,30 @@ export namespace BlockBuilderMachine {
                 const over_toolbox = root.is_toolbox_clone &&
                     BlockWorkspaceEditor.is_point_in_toolbox(finishEvent.clientX, finishEvent.clientY);
 
-                // A command stack is recompiled only after a successful stack
-                // connection. Reporter socket drops do not create command stacks.
-                let stack_connected = false;
-
                 if (shouldConnect && moved && over_toolbox) {
                     // Dropped back on the toolbox: delete the clones, keep the rest.
                     root.return_to_toolbox();
                 } else if (shouldConnect && moved) {
                     if (root.is_reporter()) {
-                        const plan = root.find_reporter_input_drop_plan(
-                            root,
-                            finishEvent.clientX,
-                            finishEvent.clientY
-                        );
-
-                        if (plan) {
-                            root.try_drop_reporter_into_input(root, plan);
-                        }
+                        const plan = root.find_reporter_input_drop_plan(root, finishEvent.clientX, finishEvent.clientY);
+                        if (plan) root.try_drop_reporter_into_input(root, plan);
                     } else {
-                        const plan = root.find_stack_drop_plan(root);
-
-                        if (plan && plan.upper.insert_connectors(plan.lower)) {
-                            root.move_blocks_by(stack, plan.delta_x, plan.delta_y);
-                            stack_connected = true;
+                        const bodyTarget = root.find_body_drop_target(root, finishEvent.clientX, finishEvent.clientY);
+                        if (bodyTarget && bodyTarget.owner.attach_body(root, bodyTarget.index)) {
+                            bodyTarget.owner.layout_body_connections();
+                        } else {
+                            const plan = root.find_stack_drop_plan(root);
+                            if (plan && plan.upper.insert_connectors(plan.lower)) {
+                                root.move_blocks_by(draggedSegment, plan.delta_x, plan.delta_y);
+                            }
                         }
                     }
                 }
 
                 root.clear_stack_preview();
                 BlockWorkspaceEditor.refresh_content_bounds();
+                BlockBuilderMachine.WorkspaceEvents.emit("position", { blocks: draggedSegment });
+                BlockBuilderMachine.WorkspaceEvents.emit("change", { blocks: draggedSegment, reason: "position" });
 
                 for (const snapshot of snapshots) {
                     // Destroyed clones are already out of the document.
@@ -2274,25 +2562,8 @@ export namespace BlockBuilderMachine {
 
                     snapshot.element.style.zIndex = snapshot.originalZIndex;
                     snapshot.element.style.cursor = "grab";
-
-                    // Emit final workspace coordinates once the drag has ended,
-                    // not on every pointermove (which would spam compilation).
-                    if (moved) {
-                        const finalLeft = Number.parseFloat(snapshot.element.style.left) || 0;
-                        const finalTop = Number.parseFloat(snapshot.element.style.top) || 0;
-                        const positionPayload = { block: snapshot.block, x: finalLeft, y: finalTop, phase: "drop" as const };
-                        snapshot.block.Events.emit("position", positionPayload);
-                        WorkspaceEvents.emit("position", positionPayload);
-                        snapshot.block.Events.emit("change", { block: snapshot.block, reason: "position" });
-                        WorkspaceEvents.emit("change", { block: snapshot.block, reason: "position" });
-                    }
                 }
 
-                if (stack_connected) {
-                    // Workspace change events schedule a coalesced live compile.
-                    // Keep an explicit request here for this completed connection.
-                    BlockBuilderMachine.request_compile();
-                }
             };
 
             const onPointerUp = (upEvent: PointerEvent): void => finish(upEvent, true);

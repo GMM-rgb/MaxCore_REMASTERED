@@ -1,7 +1,7 @@
 import { EditorToolbarMenu } from "./toolbar_menu_instancer.js";
 import { BlockBuilderMachine, BlockWorkspaceEditor } from "./components/block_constructor.js";
-import { CommandButtonSubmenu } from './toolbar_menu_instancer';
 import { VirtualMachine, VirtualMachineParser } from"./components/blbvm.js";
+import { BlockShapeGenerator, BlockShape } from "./components/block_shape_generator.js";
 
 let InterfaceElements: Record<string, HTMLElement | null | undefined> = { "ToolbarInterface": document.getElementById("editor-toolbar") };
 let ToolbarButtons = InterfaceElements.ToolbarInterface?.querySelectorAll("button") ?? [];
@@ -30,25 +30,6 @@ const ReporterGeometry: BlockBuilderMachine.BlockGeometry = {
 const ToolboxPalette: Array<{config: BlockBuilderMachine.BlockConfig, op?: Function, options: { type: BlockBuilderMachine.OutputBlockTypes, text: string, params?: Array<BlockBuilderMachine.BlockInput> }}> = [
     {
         config: {
-            fill: "#fcbe03",
-            font: "12px monospace",
-            geometry: CommandGeometry,
-            lua_code: `load({0})()`,
-            template: true,
-        },
-        options: {
-            type: BlockBuilderMachine.CommandBlocks.COM,
-            text: "<em>{manual}</em><strong>eval</strong>",
-            params: [
-                {
-                    content: `print("testing")`,
-                    type: BlockBuilderMachine.InputTypes.STRING,
-                },
-            ],
-        },
-    },
-    {
-        config: {
             fill: "#505eb0",
             font: "12px  monospace",
             lua_code: "print({0})",
@@ -62,6 +43,25 @@ const ToolboxPalette: Array<{config: BlockBuilderMachine.BlockConfig, op?: Funct
                 {
                     content: "...", width: void null,
                     type: BlockBuilderMachine.InputTypes.STRING
+                },
+            ],
+        },
+    },
+    {
+        config: {
+            fill: "#fcbe03",
+            font: "12px monospace",
+            geometry: CommandGeometry,
+            lua_code: `load({0})()`,
+            template: true,
+        },
+        options: {
+            type: BlockBuilderMachine.CommandBlocks.COM,
+            text: "<em>{manual}</em><strong>eval</strong>",
+            params: [
+                {
+                    content: `print("testing")`,
+                    type: BlockBuilderMachine.InputTypes.STRING,
                 },
             ],
         },
@@ -114,15 +114,60 @@ const ToolboxPalette: Array<{config: BlockBuilderMachine.BlockConfig, op?: Funct
     },
     {
         config: {
+            fill: "#30c646",
+            font: "12px monospace",
+            lua_code: "tostring({0})",
+            geometry: ReporterGeometry,
+            template: true,
+        },
+        options: {
+            type: BlockBuilderMachine.CommandBlocks.REP,
+            text: "<em>{func}</em><strong>tostring</strong>",
+            params: [
+                {
+                    content: "string value",
+                    type: BlockBuilderMachine.InputTypes.STRING,
+                },
+            ],
+        },
+    },
+    {
+        config: {
+            fill: "#30c646",
+            font: "12px monospace",
+            geometry: ReporterGeometry,
+            lua_code: "{0} + {1}",
+            template: true,
+        },
+        options: {
+            type: BlockBuilderMachine.CommandBlocks.REP,
+            text: "<em>{operator}</em><strong>add</strong>",
+            params: [
+                {
+                    content: 2,
+                    width: 20,
+                    type: BlockBuilderMachine.InputTypes.NUMBER,
+                },
+                {
+                    content: 4,
+                    width: 20,
+                    type: BlockBuilderMachine.InputTypes.NUMBER,
+                },
+            ],
+        },
+    },
+    {
+        config: {
             fill: "#5486e2",
             font: "12px monospace",
             geometry: CommandGeometry,
+            shape: BlockShape.NORMAL,
             lua_code: '{0} = _G.EngineCore:LoadService("{0}")',
             template: true,
         },
         options: {
             type: BlockBuilderMachine.CommandBlocks.COM,
-            text: "<em>{func}</em><strong>EngineCore.LoadService</strong>",
+            text: "<em>{gfunc}</em><strong>EngineCore.LoadService</strong>",
             params: [
                 {
                     content: "RunnerService",
@@ -132,19 +177,38 @@ const ToolboxPalette: Array<{config: BlockBuilderMachine.BlockConfig, op?: Funct
         }
     },
     {
-        config: { fill: "#5486e2", font: "12px monospace", geometry: ReporterGeometry, template: true },
-        options: { text: "<em>{bool}</em><strong>EngineCore Online?</strong>", type: BlockBuilderMachine.CommandBlocks.REP },
-    },
-    {
         config: {
             fill: "#5486e2",
             font: "12px monospace",
             geometry: ReporterGeometry,
             lua_code: "_G.EngineCore",
-            template: true
+            template: true,
         },
-        options: { type: BlockBuilderMachine.CommandBlocks.REP, text: "<em>{global}</em><strong>EngineCore</strong>" }
+        options: {
+            type: BlockBuilderMachine.CommandBlocks.REP,
+            text: "<em>{global}</em><strong>EngineCore</strong>"
+        }
     },
+    {
+        config: {
+            fill: "#e6ae22",
+            font: "12px monospace",
+            lua_code: "if {0} then {body-0} end",
+            body_rail_puffiness: 10,
+            shape: BlockShape.C_BLOCK,
+            template: true,
+        },
+        options: {
+            type: BlockBuilderMachine.CommandBlocks.C_BLOCK,
+            text: "<em>{conditional}</em><strong>if then</strong>",
+            params: [
+                {
+                    content: true,
+                    type: BlockBuilderMachine.InputTypes.BOOL,
+                }
+            ],
+        },
+    }
 ];
 
 async function setup_toolbox(): Promise<BlockBuilderMachine.Block[]> {
@@ -160,10 +224,6 @@ async function setup_toolbox(): Promise<BlockBuilderMachine.Block[]> {
                 params.forEach((param: BlockBuilderMachine.BlockInput) => { block.add_param(param); });
             }
 
-            block.Events.on("compile", () => {
-
-            });
-
             BlockBuilderMachine.VM.inject_block(block);
             block.remove_connectors();
             blocks.push(block);
@@ -173,12 +233,16 @@ async function setup_toolbox(): Promise<BlockBuilderMachine.Block[]> {
     });
 }
 
+BlockBuilderMachine.WorkspaceEvents.on("destroy", (target) => {
+    BlockWorkspaceEditor.refresh_content_bounds();
+    console.debug("Destroying Block:", target.block);
+});
+
 (async (): Promise<void> => {
     if (!(BlockWorkspace instanceof HTMLElement)) return;
     BlockWorkspaceEditor.apply_editor_depth(BlockWorkspace, { debug: false, box_size_outline: false });
     BlockWorkspaceEditor.set_workspace(BlockWorkspace);
     const ToolboxBlocks = await setup_toolbox();
-    console.debug(ToolboxBlocks);
 })();
 
 Object.assign(window, {
