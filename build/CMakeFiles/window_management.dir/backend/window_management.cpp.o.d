@@ -864,6 +864,7 @@ CMakeFiles/window_management.dir/backend/window_management.cpp.o: \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/vk_types.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/vk_shaders.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/ttf_font.hpp \
+  /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/image_ops.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/text_layout.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/default_font.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/engine_configuration/info.hpp \

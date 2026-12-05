@@ -21,6 +21,7 @@
 #include "inline_headers/graphics/soft_backend.hpp"
 #include "inline_headers/graphics/vk_draw_backend.hpp"
 #include "inline_headers/graphics/ttf_font.hpp"
+#include "inline_headers/graphics/image_ops.hpp"
 #include "inline_headers/graphics/text_layout.hpp"
 #include "inline_headers/graphics/default_font.hpp"
 #include "engine_configuration/info.hpp"
@@ -60,9 +61,59 @@ static std::string FixedDebugName = info::to_string(EngineDebugName);
     #include <objc/message.h>
     #include <CoreGraphics/CoreGraphics.h>
 
+    // ---------------------------------------------------------------------------------------------------------
+    // Calling Objective-C through objc_msgSend.
+    //
+    // objc_msgSend is one function that must be CAST to the real signature of the method being called, and the right
+    // entry point depends on the CPU:
+    //   * arm64 (Apple Silicon): objc_msgSend for everything, including floating point and struct returns.
+    //   * x86_64 (Intel): a method that returns a STRUCT too big for registers (CGRect is 32 bytes) must go through
+    //     objc_msgSend_stret, whose first hidden argument is the address the result is written to, and one that returns
+    //     a floating-point value through objc_msgSend_fpret. Plain objc_msgSend on those reads a wrong register and
+    //     returns garbage, so on an Intel Mac `[view bounds]` came back as nonsense.
+    // ObjC's BOOL is `signed char` on x86_64 and `bool` on arm64. Both are read here as a single byte, never as a C++ bool,
+    // because the upper bits of the return register are not defined to be zero.
+    // ---------------------------------------------------------------------------------------------------------
+    template<typename R> struct MsgReturn {                       // ordinary returns: integers, pointers, void
+        template<typename... Args> static R Call(id self, SEL op, Args... args) {
+            using Func = R (*)(id, SEL, Args...);
+            return reinterpret_cast<Func>(objc_msgSend)(self, op, args...);
+        }
+    };
+    template<> struct MsgReturn<CGRect> {                         // 32-byte struct: stret on Intel, plain on arm64
+        template<typename... Args> static CGRect Call(id self, SEL op, Args... args) {
+#if defined(__x86_64__)
+            using Func = void (*)(CGRect*, id, SEL, Args...);
+            CGRect out; reinterpret_cast<Func>(objc_msgSend_stret)(&out, self, op, args...); return out;
+#else
+            using Func = CGRect (*)(id, SEL, Args...);
+            return reinterpret_cast<Func>(objc_msgSend)(self, op, args...);
+#endif
+        }
+    };
+    template<> struct MsgReturn<CGPoint> {                        // 16-byte struct of two doubles: returned in XMM0:XMM1 on Intel, so plain msgSend
+        template<typename... Args> static CGPoint Call(id self, SEL op, Args... args) {
+            using Func = CGPoint (*)(id, SEL, Args...);
+            return reinterpret_cast<Func>(objc_msgSend)(self, op, args...);
+        }
+    };
+    template<> struct MsgReturn<double> {
+        template<typename... Args> static double Call(id self, SEL op, Args... args) {
+#if defined(__x86_64__)
+            using Func = double (*)(id, SEL, Args...); return reinterpret_cast<Func>(objc_msgSend_fpret)(self, op, args...);
+#else
+            using Func = double (*)(id, SEL, Args...); return reinterpret_cast<Func>(objc_msgSend)(self, op, args...);
+#endif
+        }
+    };
+    template<> struct MsgReturn<bool> {                           // BOOL: read one byte, nonzero = YES
+        template<typename... Args> static bool Call(id self, SEL op, Args... args) {
+            using Func = signed char (*)(id, SEL, Args...);
+            return reinterpret_cast<Func>(objc_msgSend)(self, op, args...) != 0;
+        }
+    };
     template<typename R, typename Target, typename... Args> R msgSend(Target self, SEL op, Args... args) {
-        using Func = R (*)(id, SEL, Args...);
-        return reinterpret_cast<Func>(objc_msgSend)(reinterpret_cast<id>(self), op, args...);
+        return MsgReturn<R>::Call(reinterpret_cast<id>(self), op, args...);
     }
 
     struct PlatformWindow {
@@ -464,6 +515,187 @@ static bool TryInitX11Gpu(NativeWindow* win, Display* display, int screen, Windo
 #endif
 
 static std::unordered_map<int, NativeWindow*> g_windows;
+
+#if defined(__APPLE__)
+// =========================================================================
+// macOS WINDOW EVENTS: close button, Dock restore, launch.
+// =========================================================================
+// The window is made from C++ through the Objective-C runtime, so nothing was listening for Cocoa's own notifications:
+//   * Pressing the red close button ran AppKit's default (close the window) and the script was never told, so should_close
+//     never turned true. A WINDOW DELEGATE now receives windowShouldClose:, records the request, and keeps the window open so
+//     the script decides when it goes (the same contract as Windows' WM_CLOSE and X11's close request).
+//   * Clicking the Dock icon of a minimized window sends the app a "reopen" event. With no application delegate it went
+//     nowhere. An APPLICATION DELEGATE now handles applicationShouldHandleReopen:hasVisibleWindows: and restores the window
+//     itself. The hasVisibleWindows flag AppKit passes is NOT trusted (it is YES even when the only window is minimized).
+//
+// One delegate class serves both roles. It is built at run time (objc_allocateClassPair) because this file has no
+// Objective-C syntax. Every method's type string below is its exact encoding: a wrong one is not a compile error, it is a crash
+// the first time Cocoa calls the method, so each is spelled out and checked by tests/macos/encoding_check.
+namespace MacWin {
+
+// What the red close button does. The script decides when a window really closes (as on Windows, where WM_CLOSE only sets a
+// flag, and on X11): the click RECORDS the request and the window stays open, so should_close() turns true and the script can
+// save, confirm, and then call destroy. Returns whether AppKit may close the window itself (never, here).
+struct CloseDecision { bool markShouldClose; bool allowAppKitToClose; };
+inline CloseDecision OnCloseButton(bool alreadyRequested) { (void)alreadyRequested; return { true, false }; }
+
+// One window's state, as read from NSWindow.
+struct WinState { uintptr_t handle; bool miniaturized; bool visible; bool destroying; };
+
+// What to do when the Dock icon is clicked (applicationShouldHandleReopen:hasVisibleWindows:).
+// `hasVisibleWindowsFlag` is what AppKit passed in. It is NOT trusted: AppKit reports YES even when the only window is
+// minimized, which is exactly the situation that must restore it. The app's own windows are inspected instead.
+struct ReopenDecision {
+    std::vector<uintptr_t> toDeminiaturize;     // windows to restore from the Dock
+    uintptr_t              toBringForward = 0;  // window to make key and order front (0 = none)
+    bool                   activateApp = true;
+    bool                   appKitShouldDoItsOwnThing = false;   // return value: we handled it, so NO
+};
+inline ReopenDecision OnReopen(const std::vector<WinState>& wins, bool hasVisibleWindowsFlag) {
+    (void)hasVisibleWindowsFlag;
+    ReopenDecision d;
+    uintptr_t firstUsable = 0, firstVisible = 0;
+    for (const WinState& w : wins) {
+        if (w.destroying) continue;
+        if (!firstUsable) firstUsable = w.handle;
+        if (w.miniaturized) d.toDeminiaturize.push_back(w.handle);
+        else if (w.visible && !firstVisible) firstVisible = w.handle;
+    }
+    // Prefer a window that is already on screen; otherwise the first one just restored; otherwise any live one (it may be hidden).
+    d.toBringForward = firstVisible ? firstVisible : (!d.toDeminiaturize.empty() ? d.toDeminiaturize.front() : firstUsable);
+    d.activateApp = true;
+    d.appKitShouldDoItsOwnThing = false;
+    return d;
+}
+
+// Closing the last window must not quit the process: the script owns the lifetime (it polls should_close).
+inline bool ShouldTerminateAfterLastWindowClosed() { return false; }
+
+} // namespace MacWin
+
+// Objective-C's BOOL is `signed char` on Intel and `bool` on Apple Silicon, so its type-encoding letter differs ('c' vs 'B').
+#if defined(__x86_64__)
+    typedef signed char ObjcBool;
+    #define OBJC_BOOL_ENC "c"
+#else
+    typedef bool ObjcBool;
+    #define OBJC_BOOL_ENC "B"
+#endif
+
+static std::unordered_map<uintptr_t, NativeWindow*> g_macWindowByHandle;   // NSWindow* -> its NativeWindow, so a callback can find it
+static id g_macDelegate = nullptr;                                          // the one shared delegate instance
+static bool g_macAppReady = false;
+static bool g_macIconSetByScript = false;    // set_window_icon ran: never overwrite the script's icon with the default
+static id   g_macIconImage = nullptr;        // the icon the Dock tile SHOULD show (the script's, or the default). Owned here, one reference.
+static int  g_macIconReassertLeft = 0;       // how many more poll passes should put g_macIconImage back on the Dock tile
+
+// Sets the Dock tile and the application icon. Two calls on purpose:
+//   * setApplicationIconImage: changes what Cmd-Tab and the app switcher show.
+//   * the dock tile's own view makes the Dock itself redraw. For an unbundled process that is not a bundled app, the Dock keeps
+//     the icon of the process that LAUNCHED it (the "responsible process": VS Code, Terminal) until its tile is told to redraw.
+static void MacShowIcon(id app) {
+    if (!g_macIconImage) return;
+    msgSend<void>(app, sel_registerName("setApplicationIconImage:"), g_macIconImage);
+    id tile = msgSend<id>(app, sel_registerName("dockTile"));
+    if (tile) msgSend<void>(tile, sel_registerName("display"));
+}
+// Replaces the remembered icon (taking one reference to `image`) and shows it now. It is shown again over the next few poll
+// passes, because macOS attributes an unbundled process to its launcher only AFTER the app has activated and handled its first
+// events, and that step can put the launcher's icon back over one set earlier.
+static void MacSetIcon(id app, id image) {
+    if (g_macIconImage && g_macIconImage != image) msgSend<void>(g_macIconImage, sel_registerName("release"));
+    g_macIconImage = image;
+    MacShowIcon(app);
+    g_macIconReassertLeft = 90;      // about one and a half seconds at 60 polls a second, then it stops: no per-frame cost
+}
+
+// Gives the process an icon of its own. A plain executable launched from a terminal has no bundle, so macOS shows the PARENT's
+// icon (VS Code, Terminal) on its Dock tile and in Cmd-Tab. That looks like the app "inheriting" another program's identity.
+// Until the script supplies its own icon (set_window_icon), a neutral rounded tile is drawn in memory and used instead, so the
+// Dock tile is clearly this program's. Built with CoreGraphics from raw pixels: no image file, no extra dependency.
+static void MacApplyDefaultIcon(id app) {
+    const int N = 256;
+    std::vector<uint8_t> px((size_t)N * N * 4, 0);
+    const float r = 52.0f, cx = N * 0.5f, cy = N * 0.5f, half = N * 0.5f - 12.0f;       // rounded square, radius r
+    for (int y = 0; y < N; ++y) for (int x = 0; x < N; ++x) {
+        const float dx = std::fabs((float)x + 0.5f - cx) - (half - r), dy = std::fabs((float)y + 0.5f - cy) - (half - r);
+        const float ox = dx > 0 ? dx : 0.0f, oy = dy > 0 ? dy : 0.0f;
+        const float d = std::sqrt(ox * ox + oy * oy) - r;                                   // signed distance to the tile edge
+        float a = 0.5f - d; a = a < 0 ? 0 : a > 1 ? 1 : a;                                  // one pixel of antialiasing
+        const float t = (float)y / (float)N;                                                // top-to-bottom gradient
+        const uint8_t R = (uint8_t)(70 + 40 * t), G = (uint8_t)(110 + 50 * t), B = (uint8_t)(210 - 30 * t);
+        uint8_t* o = &px[((size_t)y * N + x) * 4];                                          // premultiplied RGBA, as the bitmap context expects
+        o[0] = (uint8_t)(R * a); o[1] = (uint8_t)(G * a); o[2] = (uint8_t)(B * a); o[3] = (uint8_t)(255 * a);
+    }
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(px.data(), N, N, 8, (size_t)N * 4, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(cs);
+    if (!ctx) return;
+    CGImageRef cg = CGBitmapContextCreateImage(ctx);       // copies the pixels, so `px` may go out of scope
+    CGContextRelease(ctx);
+    if (!cg) return;
+    id image = msgSend<id>(msgSend<id>(reinterpret_cast<id>(objc_getClass("NSImage")), sel_registerName("alloc")),
+        sel_registerName("initWithCGImage:size:"), cg, CGSizeMake(N, N));
+    CGImageRelease(cg);
+    if (!image) return;
+    MacSetIcon(app, image);          // takes over the reference from initWithCGImage
+}
+
+static NativeWindow* MacWindowFor(id nsWindow) {
+    auto it = g_macWindowByHandle.find(reinterpret_cast<uintptr_t>(nsWindow));
+    return it == g_macWindowByHandle.end() ? nullptr : it->second;
+}
+
+// -[NSWindowDelegate windowShouldClose:]  (BOOL, id sender)
+static ObjcBool MacWindowShouldClose(id /*self*/, SEL /*cmd*/, id sender) {
+    if (NativeWindow* w = MacWindowFor(sender)) {
+        const MacWin::CloseDecision d = MacWin::OnCloseButton(w->shouldClose);
+        if (d.markShouldClose) w->shouldClose = true;
+        return d.allowAppKitToClose ? 1 : 0;
+    }
+    return 1;       // not one of ours (e.g. an alert panel): let AppKit close it normally
+}
+// -[NSWindowDelegate windowDidBecomeKey:] / windowDidResignKey:  (void, id notification)
+static void MacWindowDidBecomeKey(id, SEL, id note) { if (NativeWindow* w = MacWindowFor(msgSend<id>(note, sel_registerName("object")))) w->hasFocus = true; }
+static void MacWindowDidResignKey(id, SEL, id note) { if (NativeWindow* w = MacWindowFor(msgSend<id>(note, sel_registerName("object")))) w->hasFocus = false; }
+
+// -[NSApplicationDelegate applicationShouldHandleReopen:hasVisibleWindows:]  (BOOL, id app, BOOL flag)
+static ObjcBool MacAppShouldHandleReopen(id, SEL, id app, ObjcBool flag) {
+    std::vector<MacWin::WinState> states; states.reserve(g_macWindowByHandle.size());
+    for (auto& kv : g_macWindowByHandle) {
+        id nsw = reinterpret_cast<id>(kv.first);
+        states.push_back({ kv.first, msgSend<bool>(nsw, sel_registerName("isMiniaturized")), msgSend<bool>(nsw, sel_registerName("isVisible")), false });
+    }
+    const MacWin::ReopenDecision d = MacWin::OnReopen(states, flag != 0);
+    for (uintptr_t h : d.toDeminiaturize) msgSend<void>(reinterpret_cast<id>(h), sel_registerName("deminiaturize:"), static_cast<id>(nullptr));
+    if (d.activateApp) msgSend<void>(app, sel_registerName("activateIgnoringOtherApps:"), true);
+    if (d.toBringForward) msgSend<void>(reinterpret_cast<id>(d.toBringForward), sel_registerName("makeKeyAndOrderFront:"), static_cast<id>(nullptr));
+    return d.appKitShouldDoItsOwnThing ? 1 : 0;
+}
+// -[NSApplicationDelegate applicationShouldTerminateAfterLastWindowClosed:]  (BOOL, id app)
+static ObjcBool MacAppShouldTerminateAfterLastWindowClosed(id, SEL, id) { return MacWin::ShouldTerminateAfterLastWindowClosed() ? 1 : 0; }
+
+// Builds the delegate class once and returns a shared instance. Returns nullptr (and leaves the window working, just without
+// close and reopen events) if the runtime refuses, rather than crashing.
+static id MacEnsureDelegate() {
+    if (g_macDelegate) return g_macDelegate;
+    const char* className = "MaxCoreWindowDelegate";
+    Class cls = objc_getClass(className) ? reinterpret_cast<Class>(objc_getClass(className)) : nullptr;
+    if (!cls) {
+        cls = objc_allocateClassPair(reinterpret_cast<Class>(objc_getClass("NSObject")), className, 0);
+        if (!cls) return nullptr;
+        class_addMethod(cls, sel_registerName("windowShouldClose:"), reinterpret_cast<IMP>(MacWindowShouldClose), OBJC_BOOL_ENC "@:@");
+        class_addMethod(cls, sel_registerName("windowDidBecomeKey:"), reinterpret_cast<IMP>(MacWindowDidBecomeKey), "v@:@");
+        class_addMethod(cls, sel_registerName("windowDidResignKey:"), reinterpret_cast<IMP>(MacWindowDidResignKey), "v@:@");
+        class_addMethod(cls, sel_registerName("applicationShouldHandleReopen:hasVisibleWindows:"), reinterpret_cast<IMP>(MacAppShouldHandleReopen), OBJC_BOOL_ENC "@:@" OBJC_BOOL_ENC);
+        class_addMethod(cls, sel_registerName("applicationShouldTerminateAfterLastWindowClosed:"), reinterpret_cast<IMP>(MacAppShouldTerminateAfterLastWindowClosed), OBJC_BOOL_ENC "@:@");
+        objc_registerClassPair(cls);
+    }
+    g_macDelegate = msgSend<id>(msgSend<id>(reinterpret_cast<id>(cls), sel_registerName("alloc")), sel_registerName("init"));
+    return g_macDelegate;
+}
+#endif // __APPLE__
+
 
 // The single place a window's drawable size changes. Every platform calls
 // this with its CLIENT area size (the part you draw into, top-left origin),
@@ -1737,6 +1969,34 @@ static void EnsureDpiAware() {
 }
 #endif
 
+// ---------------------------------------------------------------------------------------------------------------
+// Should Vulkan be used on this machine? Decided once from what the machine really has, not from whether a library opens.
+// ---------------------------------------------------------------------------------------------------------------
+// Creating a Vulkan instance and listing devices is not free, and the answer does not change while the program runs, so the
+// probe runs once and its verdict is kept. MAXCORE_VULKAN_PROBE=refresh forces a new probe (useful after installing MoltenVK).
+struct VulkanVerdict {
+    bool use = false;                 // AUTO should pick Vulkan
+    DrawBackendNS::VkLoad::ProbeResult probe;
+    std::string why;                  // one line, for rendererNote and the log: why Vulkan was or was not chosen
+};
+static const VulkanVerdict& GetVulkanVerdict() {
+    static VulkanVerdict v; static bool done = false;
+    const char* refresh = std::getenv("MAXCORE_VULKAN_PROBE");
+    if (done && !(refresh && std::string(refresh) == "refresh")) return v;
+    done = true; v = VulkanVerdict();
+    v.probe = DrawBackendNS::VkLoad::Probe();
+    if (!v.probe.usable) { v.use = false; v.why = v.probe.reason; return v; }
+    if (!v.probe.realGpu) {
+        // A CPU rasteriser reached through Vulkan (llvmpipe, SwiftShader) is slower than the engine's own tiled software renderer,
+        // so AUTO does not choose it. An explicit renderer = "vulkan" request still can use it.
+        v.use = false; v.why = "the only Vulkan device is a CPU rasteriser (" + v.probe.deviceName + "), which the built-in software renderer beats";
+        return v;
+    }
+    v.use = true;
+    v.why = "Vulkan device '" + v.probe.deviceName + "' via " + v.probe.library + (v.probe.viaLoader ? " (loader)" : " (MoltenVK direct)");
+    return v;
+}
+
 // Starts the 3D backend `name` ("opengl", "vulkan" or "software") on `win`.
 // Returns nullptr and fills `why` on failure.
 static std::unique_ptr<DrawBackendNS::DrawBackend> MakeBackend(
@@ -1942,6 +2202,16 @@ static void SelectRenderer(NativeWindow* win, const std::string& requested) {
 
         for (const char* name : order) {
             std::string why;
+            // Vulkan is not just "tried": AUTO first asks whether it is worth using here. No driver, no device, or only a
+            // CPU rasteriser means it is skipped with a precise reason, instead of paying for a failed start and a vague message.
+            if (std::string(name) == "vulkan") {
+                const VulkanVerdict& verdict = GetVulkanVerdict();
+                if (!verdict.use) {
+                    if (!failures.empty()) failures += "; ";
+                    failures += "vulkan: skipped, " + verdict.why;
+                    continue;
+                }
+            }
             auto backend = MakeBackend(win, name, why);
 
             if (backend) {
@@ -2052,13 +2322,26 @@ static int window_create(lua_State* L) {
 #elif defined(__APPLE__)
     id appClass = reinterpret_cast<id>(objc_getClass("NSApplication"));
     id app = msgSend<id>(appClass, sel_registerName("sharedApplication"));
-    msgSend<void>(app, sel_registerName("setActivationPolicy:"), 0);
+    // A plain executable (no .app bundle, started from a terminal) is, to macOS, a background tool: no Dock tile, no menu bar,
+    // and it cannot take focus. Three things make it an ordinary foreground app, in this order:
+    //   1. a REGULAR activation policy (0 = NSApplicationActivationPolicyRegular), set before anything is shown,
+    //   2. finishLaunching, which a hand-written event loop must call itself (NSApplication.run does it, and this loop never
+    //      calls run); it is what registers the Apple-event handlers that carry the Dock's "reopen" click,
+    //   3. activation, once the first window exists (below).
+    // All three run once per process, before the first window.
+    if (!g_macAppReady) {
+        g_macAppReady = true;
+        msgSend<bool>(app, sel_registerName("setActivationPolicy:"), static_cast<long>(0));
+        if (id del = MacEnsureDelegate()) msgSend<void>(app, sel_registerName("setDelegate:"), del);
+        msgSend<void>(app, sel_registerName("finishLaunching"));
+        if (!g_macIconSetByScript) MacApplyDefaultIcon(app);
+    }
 
-    // Own the process identity. Launched from a terminal inside VS Code the
-    // process has no bundle of its own, so macOS shows the PARENT app's name
-    // and icon. Setting the process name and the bundle's display name to
-    // the window title makes Cmd-Tab, the Dock, and Activity Monitor show
-    // this program instead. Done once, before the first window exists.
+    // Own the process identity. Launched from a terminal inside VS Code the process has no bundle of its own, so macOS treats the
+    // app that started it (VS Code, Terminal) as its "responsible process" and shows THAT app's name and icon, even though this
+    // is not a child process. The process name below is what Activity Monitor shows. The Dock and Cmd-Tab ICON is handled
+    // separately (MacSetIcon). Editing the main bundle's info dictionary does nothing for this: LaunchServices reads it before
+    // the program starts and the dictionary is read-only afterwards, so that is not attempted.
     {
         static bool identitySet = false;
         if (!identitySet) {
@@ -2069,22 +2352,6 @@ static int window_create(lua_State* L) {
                 sel_registerName("processInfo"));
             msgSend<void>(procInfo, sel_registerName("setProcessName:"), nsName);
 
-            id mainBundle = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSBundle")),
-                sel_registerName("mainBundle"));
-            id info = msgSend<id>(mainBundle, sel_registerName("infoDictionary"));
-            if (info) {
-                // infoDictionary is an immutable view; the mutable copy the
-                // runtime hands back for unbundled executables accepts these.
-                id keyName = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSString")),
-                    sel_registerName("stringWithUTF8String:"), "CFBundleName");
-                id keyDisp = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSString")),
-                    sel_registerName("stringWithUTF8String:"), "CFBundleDisplayName");
-                if (msgSend<bool>(info, sel_registerName("respondsToSelector:"),
-                        sel_registerName("setObject:forKey:"))) {
-                    msgSend<void>(info, sel_registerName("setObject:forKey:"), nsName, keyName);
-                    msgSend<void>(info, sel_registerName("setObject:forKey:"), nsName, keyDisp);
-                }
-            }
         }
     }
 
@@ -2096,7 +2363,14 @@ static int window_create(lua_State* L) {
 
     id nsTitle = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSString")), sel_registerName("stringWithUTF8String:"), title);
     msgSend<void>(win->platform.window, sel_registerName("setTitle:"), nsTitle);
+    // The window must not be freed behind our back when the user closes it: the script owns its lifetime (destroy releases it).
+    msgSend<void>(win->platform.window, sel_registerName("setReleasedWhenClosed:"), false);
+    // Listen for the close button and key-window changes, and remember which NativeWindow this NSWindow belongs to.
+    if (id del = MacEnsureDelegate()) msgSend<void>(win->platform.window, sel_registerName("setDelegate:"), del);
+    g_macWindowByHandle[reinterpret_cast<uintptr_t>(win->platform.window)] = win;
     msgSend<void>(win->platform.window, sel_registerName("makeKeyAndOrderFront:"), static_cast<id>(nullptr));
+    msgSend<void>(app, sel_registerName("activateIgnoringOtherApps:"), true);          // step 3: now that there is a window to show
+    if (g_macIconImage) g_macIconReassertLeft = 90;        // activation is the moment macOS may put the launcher's icon back
 
 #else
     // An X server that is busy, or still closing the previous connection, can refuse one attempt and accept the next, so try
@@ -2298,7 +2572,8 @@ static int window_get_available_renderers(lua_State* L) {
 #else
     if (void* h = dlopen("libGL.so.1", RTLD_LAZY | RTLD_LOCAL)) { add("opengl"); dlclose(h); }
 #endif
-    if (void* h = DrawBackendNS::VkLoad::Open()) { add("vulkan"); DrawBackendNS::VkLoad::Close(h); }
+    // Vulkan is listed only when a device can really be used (an explicit request can still ask for a CPU-type one).
+    if (GetVulkanVerdict().probe.usable) add("vulkan");
     add("software"); add("cpu");
     return 1;
 }
@@ -2626,11 +2901,25 @@ static int window_poll_events(lua_State* L) {
     }
 #elif defined(__APPLE__)
     id app = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSApplication")), sel_registerName("sharedApplication"));
-    id event = msgSend<id>(app, sel_registerName("nextEventMatchingMask:untilDate:inMode:dequeue:"),
-        ULONG_MAX, static_cast<id>(nullptr), 
-        msgSend<id>(reinterpret_cast<id>(objc_getClass("NSString")), sel_registerName("stringWithUTF8String:"), "kCFRunLoopDefaultMode"), true);
-    if (event) {
-        msgSend<void>(app, sel_registerName("sendEvent:"), event);
+    // Drain the WHOLE event queue, not one event per call. This is a hand-written loop, so it is the only thing that hands
+    // events to AppKit. One event per poll let a burst of mouse moves starve everything behind it: the window server's
+    // minimize, restore and activate events (and the Dock's reopen request) waited their turn at one per frame, or never
+    // came, which is how a minimized window could not be brought back. A pool wraps each pass so autoreleased event objects
+    // are freed every poll instead of piling up, and the pass is capped so a flood cannot stall a frame.
+    // "kCFRunLoopDefaultMode" is the CFString constant NSDefaultRunLoopMode; an NSString with that text is its value.
+    {
+        id pool = msgSend<id>(msgSend<id>(reinterpret_cast<id>(objc_getClass("NSAutoreleasePool")), sel_registerName("alloc")), sel_registerName("init"));
+        id mode = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSString")), sel_registerName("stringWithUTF8String:"), "kCFRunLoopDefaultMode");
+        id distantPast = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSDate")), sel_registerName("distantPast"));
+        for (int handled = 0; handled < 256; ++handled) {
+            id event = msgSend<id>(app, sel_registerName("nextEventMatchingMask:untilDate:inMode:dequeue:"),
+                static_cast<unsigned long>(ULONG_MAX), distantPast, mode, true);
+            if (!event) break;
+            msgSend<void>(app, sel_registerName("sendEvent:"), event);
+        }
+        msgSend<void>(app, sel_registerName("updateWindows"));
+        if (g_macIconReassertLeft > 0) { --g_macIconReassertLeft; MacShowIcon(app); }
+        msgSend<void>(pool, sel_registerName("drain"));
     }
     // macOS has no resize callback in this polling loop, so read each
     // window's content size (in points; the same unit the content rect was
@@ -2844,6 +3133,8 @@ public:
     }
     Ttf::Font* Get(int id) { auto it = fonts_.find(id); return it == fonts_.end() ? nullptr : it->second.get(); }
     bool Destroy(int id) { return id != 0 && fonts_.erase(id) > 0; }
+    // Frees every font the program loaded. The built-in font (id 0) stays, so text still works afterwards.
+    size_t ClearLoaded() { size_t n = 0; for (auto it = fonts_.begin(); it != fonts_.end();) { if (it->first != 0) { it = fonts_.erase(it); ++n; } else ++it; } nextId_ = 1; return n; }
     size_t Count() const { return fonts_.size(); }
     bool HasDefault() const { return fonts_.count(0) > 0; }
 private:
@@ -3134,14 +3425,8 @@ static int text_render_to_image(lua_State* L) {
     uint8_t sr = static_cast<uint8_t>(luaL_optinteger(L, 8, 0));
     uint8_t sg = static_cast<uint8_t>(luaL_optinteger(L, 9, 0));
     uint8_t sb = static_cast<uint8_t>(luaL_optinteger(L, 10, 0));
-    auto strokeWidth = static_cast<int>(luaL_optinteger(L, 11, 0));
+    int strokeWidth = static_cast<int>(luaL_optinteger(L, 11, 0));
     bool hasStroke = !lua_isnoneornil(L, 8) && strokeWidth > 0; // stroke only if a color was actually given AND width > 0
-
-    try {
-        std::cout << "WIDTH:\t" << strokeWidth << std::endl;
-    } catch (std::exception e) {
-        std::printf("%s", e.what());
-    }
 
     int width = 0, height = 0;
     MeasureText(text, scale, width, height);
@@ -3643,11 +3928,11 @@ static int image_set_pixel(lua_State* L) {
         lua_pushboolean(L, 0);
         return 1;
     }
-    // Copy-on-write so any in-flight draw holding a snapshot keeps seeing
-    // a consistent image; the old buffer is freed when that draw ends.
-    Graphics::ImageBuffer next = *cur;
-    next.pixels[(size_t)y * (size_t)next.width + (size_t)x] = px;
-    lua_pushboolean(L, g_images.Replace(imgId, std::move(next)) ? 1 : 0);
+    // Edits the live buffer when nothing else is looking at it (one write, not a copy of the whole image); copies first
+    // only if a draw in flight holds a snapshot, so that draw keeps a consistent picture.
+    Graphics::ImageBuffer* img = g_images.BeginEdit(imgId);
+    img->pixels[(size_t)y * (size_t)img->width + (size_t)x] = px;
+    lua_pushboolean(L, 1);
     return 1;
 }
 
@@ -3670,7 +3955,6 @@ static int image_fill_pixels(lua_State* L) {
     const Graphics::ImageBuffer* cur = g_images.Peek(imgId);
     if (!cur || w <= 0 || h <= 0) { lua_pushboolean(L, 0); return 1; }
 
-    Graphics::ImageBuffer next = *cur;
     size_t len = lua_rawlen(L, 6);
     // Only the values being written are considered for alpha promotion (see
     // PromoteAlphaLessPixels): pixels outside this rectangle are not touched.
@@ -3678,10 +3962,10 @@ static int image_fill_pixels(lua_State* L) {
     std::vector<size_t> writtenAt;
     for (int j = 0; j < h; ++j) {
         int py = y0 + j;
-        if (py < 0 || py >= next.height) continue;
+        if (py < 0 || py >= cur->height) continue;
         for (int i = 0; i < w; ++i) {
             int px = x0 + i;
-            if (px < 0 || px >= next.width) continue;
+            if (px < 0 || px >= cur->width) continue;
             size_t srcIdx = (size_t)j * (size_t)w + (size_t)i + 1;
             if (srcIdx > len) continue;
             lua_rawgeti(L, 6, (lua_Integer)srcIdx);
@@ -3689,12 +3973,13 @@ static int image_fill_pixels(lua_State* L) {
                                    : static_cast<uint32_t>(lua_tointeger(L, -1));
             lua_pop(L, 1);
             written.push_back(v);
-            writtenAt.push_back((size_t)py * (size_t)next.width + (size_t)px);
+            writtenAt.push_back((size_t)py * (size_t)cur->width + (size_t)px);
         }
     }
     if (!bitFormat) Graphics::PromoteAlphaLessPixels(written);
-    for (size_t k = 0; k < written.size(); ++k) next.pixels[writtenAt[k]] = written[k];
-    lua_pushboolean(L, g_images.Replace(imgId, std::move(next)) ? 1 : 0);
+    Graphics::ImageBuffer* img = g_images.BeginEdit(imgId);
+    for (size_t k = 0; k < written.size(); ++k) img->pixels[writtenAt[k]] = written[k];
+    lua_pushboolean(L, 1);
     return 1;
 }
 
@@ -3716,7 +4001,13 @@ static int image_load(lua_State* L) {
         return 2;
     }
     IconDecode::Rgba rgba;
-    if (!IconDecode::DecodePng(bytes.data(), bytes.size(), rgba, err)) { lua_pushnil(L); lua_pushstring(L, ("load_image: " + err).c_str()); return 2; }
+    // Called with four arguments so this compiles against any version of icon_decode.hpp. The size limit is
+    // whatever that header's DecodePng allows (2048 px per side in older copies, larger in the delivered one).
+    if (!IconDecode::DecodePng(bytes.data(), bytes.size(), rgba, err)) {
+        lua_pushnil(L);
+        lua_pushstring(L, ("load_image: " + err + " (if the image is larger than 2048 px, update inline_headers/graphics/icon_decode.hpp)").c_str());
+        return 2;
+    }
     if ((long long)rgba.width * rgba.height > (1LL << 28)) { lua_pushnil(L); lua_pushstring(L, "load_image: the image is too large"); return 2; }
     Graphics::ImageBuffer img; img.width = rgba.width; img.height = rgba.height;
     img.pixels.resize((size_t)rgba.width * (size_t)rgba.height);
@@ -3733,13 +4024,139 @@ static int image_load(lua_State* L) {
     return 3;
 }
 
-// image_info(imageId) -> width, height | nil, reason     (lets a script check an id is still alive)
+// =========================================================================
+// IMAGE EDITING: copy / resize / rotate / crop / flip / read back
+// =========================================================================
+// Each of these makes a NEW image and leaves the source alone, unless `into = id` is given, in which case that image is
+// REPLACED in place (same id, no new slot), which is what you want when an image is rebuilt every frame. All of them blend
+// in premultiplied alpha, so a colour hidden under transparent pixels never leaks into an edge (see image_ops.hpp).
+
+static ImageOps::Image ToOps(const Graphics::ImageBuffer& b) { ImageOps::Image o; o.width = b.width; o.height = b.height; o.pixels = b.pixels; return o; }
+
+// Stores a result as a new image, or over `into`. Pushes id, width, height; or nil, reason.
+static int PushImageResult(lua_State* L, ImageOps::Image&& result, int into, const char* fn) {
+    Graphics::ImageBuffer buf; buf.width = result.width; buf.height = result.height; buf.pixels = std::move(result.pixels);
+    const int w = buf.width, h = buf.height;
+    int id;
+    if (into > 0) {
+        if (!g_images.Replace(into, std::move(buf))) { lua_pushnil(L); lua_pushstring(L, (std::string(fn) + ": image " + std::to_string(into) + " (the 'into' target) does not exist").c_str()); return 2; }
+        id = into;
+    } else id = g_images.Add(std::move(buf));
+    lua_pushinteger(L, id); lua_pushinteger(L, w); lua_pushinteger(L, h);
+    return 3;
+}
+static int ImgFail(lua_State* L, const std::string& why) { lua_pushnil(L); lua_pushstring(L, why.c_str()); return 2; }
+
+// Reads the options table at `idx` (optional). Recognised: filter, into, expand.
+struct ImgOpts { ImageOps::Filter filter = ImageOps::Filter::Area; bool filterGiven = false; int into = 0; bool expand = true; };
+static bool ReadImgOpts(lua_State* L, int idx, ImgOpts& o, std::string& err, const char* fn) {
+    if (lua_isnoneornil(L, idx)) return true;
+    if (!lua_istable(L, idx)) { err = std::string(fn) + ": the options argument must be a table, got " + luaL_typename(L, idx); return false; }
+    lua_getfield(L, idx, "filter");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_isstring(L, -1) || lua_isnumber(L, -1)) { lua_pop(L, 1); err = std::string(fn) + ": filter must be 'nearest', 'bilinear' or 'area'"; return false; }
+        const char* f = lua_tostring(L, -1);
+        if (EqualsIgnoreCase(f, "nearest") || EqualsIgnoreCase(f, "point")) o.filter = ImageOps::Filter::Nearest;
+        else if (EqualsIgnoreCase(f, "bilinear") || EqualsIgnoreCase(f, "linear")) o.filter = ImageOps::Filter::Bilinear;
+        else if (EqualsIgnoreCase(f, "area") || EqualsIgnoreCase(f, "box") || EqualsIgnoreCase(f, "smooth")) o.filter = ImageOps::Filter::Area;
+        else { std::string bad = f; lua_pop(L, 1); err = std::string(fn) + ": unknown filter '" + bad + "' (use 'nearest', 'bilinear' or 'area')"; return false; }
+        o.filterGiven = true;
+    }
+    lua_pop(L, 1);
+    lua_getfield(L, idx, "into"); if (!lua_isnil(L, -1)) { if (!lua_isnumber(L, -1)) { lua_pop(L, 1); err = std::string(fn) + ": into must be an image id"; return false; } o.into = static_cast<int>(lua_tointeger(L, -1)); } lua_pop(L, 1);
+    lua_getfield(L, idx, "expand"); if (!lua_isnil(L, -1)) o.expand = lua_toboolean(L, -1) != 0; lua_pop(L, 1);
+    return true;
+}
+static std::shared_ptr<const Graphics::ImageBuffer> NeedImage(lua_State* L, int idx, const char* fn, std::string& err) {
+    if (!lua_isnumber(L, idx)) { err = std::string(fn) + ": argument " + std::to_string(idx) + " must be an image id, got " + luaL_typename(L, idx) + " (did the image fail to load?)"; return nullptr; }
+    const int id = static_cast<int>(lua_tointeger(L, idx));
+    auto img = g_images.Acquire(id);
+    if (!img) err = std::string(fn) + ": image " + std::to_string(id) + " does not exist (destroyed or never created)";
+    return img;
+}
+
+// copy_image(id [, {into}]) -> newId, w, h
+static int image_copy(lua_State* L) {
+    std::string err; auto src = NeedImage(L, 1, "copy_image", err); if (!src) return ImgFail(L, err);
+    ImgOpts o; if (!ReadImgOpts(L, 2, o, err, "copy_image")) return ImgFail(L, err);
+    return PushImageResult(L, ToOps(*src), o.into, "copy_image");
+}
+// resize_image(id, newWidth, newHeight [, {filter = 'area'|'bilinear'|'nearest', into = id}]) -> id, w, h
+// Default filter: 'area' when shrinking (no aliasing) and 'bilinear' when enlarging.
+static int image_resize(lua_State* L) {
+    std::string err; auto src = NeedImage(L, 1, "resize_image", err); if (!src) return ImgFail(L, err);
+    if (!lua_isnumber(L, 2) || !lua_isnumber(L, 3)) return ImgFail(L, "resize_image: width and height must be numbers");
+    const lua_Number fw = lua_tonumber(L, 2), fh = lua_tonumber(L, 3);
+    if (!(fw >= 1) || !(fh >= 1) || fw > 65536 || fh > 65536 || (long long)fw * (long long)fh > (1LL << 28))
+        return ImgFail(L, "resize_image: invalid or too-large size " + std::to_string((long long)fw) + " x " + std::to_string((long long)fh));
+    ImgOpts o; if (!ReadImgOpts(L, 4, o, err, "resize_image")) return ImgFail(L, err);
+    const int dw = (int)std::lround(fw), dh = (int)std::lround(fh);
+    ImageOps::Filter f = o.filter;
+    if (!o.filterGiven) f = (dw > src->width || dh > src->height) ? ImageOps::Filter::Bilinear : ImageOps::Filter::Area;
+    ImageOps::Image out;
+    if (!ImageOps::Resize(ToOps(*src), dw, dh, f, out)) return ImgFail(L, "resize_image: could not resize");
+    return PushImageResult(L, std::move(out), o.into, "resize_image");
+}
+// rotate_image(id, radians [, {expand = true, filter = 'bilinear'|'nearest', into = id}]) -> id, w, h
+// Positive angles turn clockwise on screen. expand = true (default) makes the result large enough to hold the whole
+// rotated picture; false keeps the size and clips the corners. Quarter turns are exact (no softening).
+static int image_rotate(lua_State* L) {
+    std::string err; auto src = NeedImage(L, 1, "rotate_image", err); if (!src) return ImgFail(L, err);
+    if (!lua_isnumber(L, 2)) return ImgFail(L, "rotate_image: the angle must be a number of radians");
+    const float angle = static_cast<float>(lua_tonumber(L, 2));
+    if (!std::isfinite(angle)) return ImgFail(L, "rotate_image: the angle must be a finite number");
+    ImgOpts o; o.filter = ImageOps::Filter::Bilinear; if (!ReadImgOpts(L, 3, o, err, "rotate_image")) return ImgFail(L, err);
+    if (o.filter == ImageOps::Filter::Area) o.filter = ImageOps::Filter::Bilinear;     // area only means something when shrinking
+    ImageOps::Image out;
+    if (!ImageOps::Rotate(ToOps(*src), angle, o.expand, o.filter, out)) return ImgFail(L, "rotate_image: could not rotate (result too large)");
+    return PushImageResult(L, std::move(out), o.into, "rotate_image");
+}
+// crop_image(id, x, y, w, h [, {into}]) -> id, w, h   (area outside the source becomes transparent)
+static int image_crop(lua_State* L) {
+    std::string err; auto src = NeedImage(L, 1, "crop_image", err); if (!src) return ImgFail(L, err);
+    for (int i = 2; i <= 5; ++i) if (!lua_isnumber(L, i)) return ImgFail(L, "crop_image: x, y, width and height must be numbers");
+    const int x = (int)lua_tointeger(L, 2), y = (int)lua_tointeger(L, 3), w = (int)lua_tointeger(L, 4), h = (int)lua_tointeger(L, 5);
+    ImgOpts o; if (!ReadImgOpts(L, 6, o, err, "crop_image")) return ImgFail(L, err);
+    ImageOps::Image out;
+    if (!ImageOps::Crop(ToOps(*src), x, y, w, h, out)) return ImgFail(L, "crop_image: invalid crop size " + std::to_string(w) + " x " + std::to_string(h));
+    return PushImageResult(L, std::move(out), o.into, "crop_image");
+}
+// flip_image(id, horizontal, vertical [, {into}]) -> id, w, h
+static int image_flip(lua_State* L) {
+    std::string err; auto src = NeedImage(L, 1, "flip_image", err); if (!src) return ImgFail(L, err);
+    ImgOpts o; if (!ReadImgOpts(L, 4, o, err, "flip_image")) return ImgFail(L, err);
+    ImageOps::Image out; ImageOps::Flip(ToOps(*src), lua_toboolean(L, 2) != 0, lua_toboolean(L, 3) != 0, out);
+    return PushImageResult(L, std::move(out), o.into, "flip_image");
+}
+// get_pixels(id [, x, y, w, h]) -> { [1] = 0xAARRGGBB, ... }, w, h | nil, reason     (row-major, top row first)
+// The whole image if no rectangle is given. This is what lets a script read an image back, change it and write it with fill_pixels.
+static int image_get_pixels(lua_State* L) {
+    std::string err; auto src = NeedImage(L, 1, "get_pixels", err); if (!src) return ImgFail(L, err);
+    int x0 = 0, y0 = 0, w = src->width, h = src->height;
+    if (!lua_isnoneornil(L, 2)) {
+        for (int i = 2; i <= 5; ++i) if (!lua_isnumber(L, i)) return ImgFail(L, "get_pixels: x, y, width and height must all be numbers");
+        x0 = (int)lua_tointeger(L, 2); y0 = (int)lua_tointeger(L, 3); w = (int)lua_tointeger(L, 4); h = (int)lua_tointeger(L, 5);
+    }
+    if (w <= 0 || h <= 0 || (long long)w * h > (1LL << 24)) return ImgFail(L, "get_pixels: invalid or too-large rectangle (at most 16,777,216 pixels per call)");
+    lua_createtable(L, w * h, 0);
+    for (int j = 0; j < h; ++j) for (int i = 0; i < w; ++i) {
+        const int sx = x0 + i, sy = y0 + j;
+        const uint32_t v = (sx >= 0 && sy >= 0 && sx < src->width && sy < src->height) ? src->pixels[(size_t)sy * src->width + sx] : 0u;
+        lua_pushinteger(L, (lua_Integer)v); lua_rawseti(L, -2, (lua_Integer)j * w + i + 1);
+    }
+    lua_pushinteger(L, w); lua_pushinteger(L, h);
+    return 3;
+}
+
+// image_info(imageId) -> width, height, version | nil, reason     (lets a script check an id is still alive)
+// `version` changes every time the image's pixels change (set_pixel, fill_pixels, resize into it, ...) and is never reused,
+// so a script that keeps something built from the image (a rotated copy, a thumbnail) can tell exactly when it is stale.
 static int image_info(lua_State* L) {
     const int id = static_cast<int>(luaL_checkinteger(L, 1));
     auto img = g_images.Acquire(id);
     if (!img) { lua_pushnil(L); lua_pushstring(L, ("image_info: image " + std::to_string(id) + " does not exist (destroyed or never created)").c_str()); return 2; }
-    lua_pushinteger(L, img->width); lua_pushinteger(L, img->height);
-    return 2;
+    lua_pushinteger(L, img->width); lua_pushinteger(L, img->height); lua_pushinteger(L, (lua_Integer)g_images.Version(id));
+    return 3;
 }
 
 static int image_destroy(lua_State* L) {
@@ -4288,6 +4705,10 @@ static int window_focus(lua_State* L) {
     SetFocus(win->platform.hwnd);
 #elif defined(__APPLE__)
     id app = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSApplication")), sel_registerName("sharedApplication"));
+    // A minimized window is not brought back by makeKeyAndOrderFront: alone; it has to be deminiaturized first (the Windows
+    // branch does the same with SW_RESTORE).
+    if (msgSend<bool>(win->platform.window, sel_registerName("isMiniaturized")))
+        msgSend<void>(win->platform.window, sel_registerName("deminiaturize:"), static_cast<id>(nullptr));
     msgSend<void>(app, sel_registerName("activateIgnoringOtherApps:"), true);
     msgSend<void>(win->platform.window, sel_registerName("makeKeyAndOrderFront:"), static_cast<id>(nullptr));
 #else
@@ -4455,6 +4876,7 @@ static int window_show_alert(lua_State* L) {
     id app = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSApplication")), sel_registerName("sharedApplication"));
     msgSend<void>(app, sel_registerName("activateIgnoringOtherApps:"), true);
     long resp = msgSend<long>(alert, sel_registerName("runModal")); // 1000 = first button, 1001 = second
+    msgSend<void>(alert, sel_registerName("release"));                // alloc/init gave us the only reference; without this every alert leaked
     if (yesno)         answer = (resp == 1000) ? "yes" : "no";
     else if (okcancel) answer = (resp == 1000) ? "ok" : "cancel";
     else               answer = "ok";
@@ -4725,8 +5147,8 @@ static bool ApplyWindowIcon(NativeWindow*, const std::vector<std::string>& paths
         if (!image) continue;
         id app = msgSend<id>(reinterpret_cast<id>(objc_getClass("NSApplication")), sel_registerName("sharedApplication"));
         // NSApplication retains the image it is given; release our reference.
-        msgSend<void>(app, sel_registerName("setApplicationIconImage:"), image);
-        msgSend<void>(image, sel_registerName("release"));
+        g_macIconSetByScript = true;       // from now on the default icon must not replace this one
+        MacSetIcon(app, image);            // remembered and re-applied; takes over the reference from initWithContentsOfFile
         return true;
     }
     err = "macOS could not read any of the icon files";
@@ -4832,8 +5254,8 @@ static int window_apply_icon(lua_State* L) {
     return 1;
 }
 
-static int window_destroy(lua_State* L) {
-    int winId = static_cast<int>(luaL_checkinteger(L, 1));
+// Closes one window and frees everything it owns (GPU objects first, while the context still exists). Safe on an unknown id.
+static bool DestroyWindowById(int winId) {
     auto it = g_windows.find(winId);
     if (it != g_windows.end()) {
         NativeWindow* win = it->second;
@@ -4849,7 +5271,14 @@ static int window_destroy(lua_State* L) {
         ReleaseDC(win->platform.hwnd, win->platform.hdc);
         DestroyWindow(win->platform.hwnd);
 #elif defined(__APPLE__)
+        // Forget the window and drop the delegate first, so nothing Cocoa sends while the window closes can reach a
+        // NativeWindow that is about to be deleted. Then close it, and release the reference that alloc/init gave us
+        // (setReleasedWhenClosed:false above means close no longer does that for us).
+        g_macWindowByHandle.erase(reinterpret_cast<uintptr_t>(win->platform.window));
+        msgSend<void>(win->platform.window, sel_registerName("setDelegate:"), static_cast<id>(nullptr));
         msgSend<void>(win->platform.window, sel_registerName("close"));
+        msgSend<void>(win->platform.window, sel_registerName("release"));
+        win->platform.window = nullptr;
 #else
         if (win->platform.gpuActive) {
             auto& gpu = win->platform.gpu;
@@ -4871,9 +5300,71 @@ static int window_destroy(lua_State* L) {
 #endif
         delete win;
         g_windows.erase(it);
+        return true;
     }
+    return false;
+}
+
+static int window_destroy(lua_State* L) {
+    DestroyWindowById(static_cast<int>(luaL_checkinteger(L, 1)));
     return 0;
 }
+
+
+// -------------------------------------------------------------------------
+// CLEANUP: release everything the module holds, in a safe order. Call it before the program exits (or before loading a
+// completely new scene). It is idempotent and also runs automatically when the Lua state closes.
+// -------------------------------------------------------------------------
+struct CleanupReport { size_t windows = 0, images = 0, textureSets = 0, cameras = 0, lights = 0, fonts = 0; size_t imageBytes = 0; };
+
+static CleanupReport ReleaseEverything() {
+    CleanupReport r;
+    // 1. Windows first. Each one frees its GPU objects (textures, buffers, pipelines) while its context or device is
+    //    still alive, then closes the context, then the window. Collect the ids first: destroying edits the map.
+    std::vector<int> ids; ids.reserve(g_windows.size());
+    for (const auto& kv : g_windows) ids.push_back(kv.first);
+    for (int id : ids) if (DestroyWindowById(id)) ++r.windows;
+    // 2. Then the data that windows were reading from.
+    r.images = g_images.Count(); r.imageBytes = g_images.BytesHeld(); g_images.Clear();
+    r.textureSets = g_textureSets.size(); g_textureSets.clear();
+    r.cameras = g_cameras.size(); g_cameras.clear();
+    r.lights = g_lights.size(); g_lights.clear();
+    r.fonts = g_fonts.ClearLoaded();
+    return r;
+}
+
+// Lua: window_management.cleanup() -> { windows, images, image_bytes, texture_sets, cameras, lights, fonts }
+// Every window is closed and every image, texture set, camera, light and loaded font is freed. The built-in font stays.
+// Do not use any id you got before calling it: they all stop existing. Safe to call more than once.
+static int module_cleanup(lua_State* L) {
+    const CleanupReport r = ReleaseEverything();
+    lua_createtable(L, 0, 7);
+    lua_pushinteger(L, (lua_Integer)r.windows);      lua_setfield(L, -2, "windows");
+    lua_pushinteger(L, (lua_Integer)r.images);       lua_setfield(L, -2, "images");
+    lua_pushinteger(L, (lua_Integer)r.imageBytes);   lua_setfield(L, -2, "image_bytes");
+    lua_pushinteger(L, (lua_Integer)r.textureSets);  lua_setfield(L, -2, "texture_sets");
+    lua_pushinteger(L, (lua_Integer)r.cameras);      lua_setfield(L, -2, "cameras");
+    lua_pushinteger(L, (lua_Integer)r.lights);       lua_setfield(L, -2, "lights");
+    lua_pushinteger(L, (lua_Integer)r.fonts);        lua_setfield(L, -2, "fonts");
+    return 1;
+}
+
+// Lua: window_management.get_resource_counts() -> the same fields, describing what is alive right now (nothing is freed).
+static int module_resource_counts(lua_State* L) {
+    lua_createtable(L, 0, 7);
+    lua_pushinteger(L, (lua_Integer)g_windows.size());      lua_setfield(L, -2, "windows");
+    lua_pushinteger(L, (lua_Integer)g_images.Count());      lua_setfield(L, -2, "images");
+    lua_pushinteger(L, (lua_Integer)g_images.BytesHeld());  lua_setfield(L, -2, "image_bytes");
+    lua_pushinteger(L, (lua_Integer)g_textureSets.size());  lua_setfield(L, -2, "texture_sets");
+    lua_pushinteger(L, (lua_Integer)g_cameras.size());      lua_setfield(L, -2, "cameras");
+    lua_pushinteger(L, (lua_Integer)g_lights.size());       lua_setfield(L, -2, "lights");
+    lua_pushinteger(L, (lua_Integer)g_fonts.Count() - (g_fonts.HasDefault() ? 1 : 0)); lua_setfield(L, -2, "fonts");
+    return 1;
+}
+
+// Runs when the Lua state that loaded this module is closed, so a program that forgets to call cleanup() still frees
+// its windows and GPU objects instead of leaving them to the driver.
+static int module_gc(lua_State*) { ReleaseEverything(); return 0; }
 
 extern "C" EXPORT_FN int luaopen_window_management(lua_State* L) {
     static const luaL_Reg WindowManagement[] = {
@@ -4908,6 +5399,12 @@ extern "C" EXPORT_FN int luaopen_window_management(lua_State* L) {
         {"create_image", image_create},
         {"load_image", image_load},
         {"image_info", image_info},
+        {"copy_image", image_copy},
+        {"resize_image", image_resize},
+        {"rotate_image", image_rotate},
+        {"crop_image", image_crop},
+        {"flip_image", image_flip},
+        {"get_pixels", image_get_pixels},
         {"set_pixel", image_set_pixel},
         {"fill_pixels", image_fill_pixels},
         {"destroy_image", image_destroy},
@@ -4951,9 +5448,17 @@ extern "C" EXPORT_FN int luaopen_window_management(lua_State* L) {
         {"swap_buffers", window_swap_buffers},
         {"set_window_icon", window_apply_icon},
         {"destroy", window_destroy},
+        {"cleanup", module_cleanup},
+        {"get_resource_counts", module_resource_counts},
         {nullptr, nullptr}
     };
     
     luaL_newlib(L, WindowManagement);
+    // A metatable whose __gc runs when the Lua state closes, so windows and GPU objects are freed even if the program
+    // never calls cleanup(). (Lua calls __gc on every object still alive at lua_close.)
+    lua_newtable(L);
+    lua_pushcfunction(L, module_gc);
+    lua_setfield(L, -2, "__gc");
+    lua_setmetatable(L, -2);
     return 1;
 }
