@@ -72,6 +72,16 @@ local PhysicsModule = require("sub_modules.physics_object")
 ---@field descent number Depth below the baseline (negative), as a fraction of the text size
 ---@field lineHeight number Distance between lines, as a fraction of the text size
 
+---@alias ImageFilter
+---| '"area"' # exact average over covered pixels: best for shrinking, no shimmer (default when shrinking)
+---| '"bilinear"' # smooth blend of the 4 nearest pixels (default when enlarging and rotating)
+---| '"nearest"' # hard pixels, no blending: for pixel art
+
+---@class ImageEditOptions
+---@field filter ImageFilter? How pixels are sampled. Default: "area" when shrinking, "bilinear" otherwise.
+---@field into integer? An existing image id to REPLACE in place (same id, no new slot) instead of making a new image.
+---@field expand boolean? RotateImage only: make the result big enough to hold the whole rotated picture (default true). False keeps the size and clips the corners.
+
 ---@class NativeWindowInterface
 ---@field create_window fun(title: string, width: integer, height: integer, renderer: RendererName?): integer?, string?
 ---@field set_renderer fun(id: integer, name: RendererName): boolean?, string?
@@ -120,7 +130,13 @@ local PhysicsModule = require("sub_modules.physics_object")
 ---@field destroy_font fun(fontId: integer): boolean
 ---@field font_info fun(fontId: integer?): FontInfo|nil, string?
 ---@field load_image fun(path: string, options: { flip: boolean? }?): integer?, integer|string?, integer?
----@field image_info fun(imageId: integer): integer|nil, integer|string?
+---@field image_info fun(imageId: integer): integer|nil, integer|string?, integer? width, height|reason, version
+---@field copy_image fun(imageId: integer, options: ImageEditOptions?): integer?, integer|string?, integer?
+---@field resize_image fun(imageId: integer, width: number, height: number, options: ImageEditOptions?): integer?, integer|string?, integer?
+---@field rotate_image fun(imageId: integer, radians: number, options: ImageEditOptions?): integer?, integer|string?, integer?
+---@field crop_image fun(imageId: integer, x: integer, y: integer, width: integer, height: integer, options: ImageEditOptions?): integer?, integer|string?, integer?
+---@field flip_image fun(imageId: integer, horizontal: boolean?, vertical: boolean?, options: ImageEditOptions?): integer?, integer|string?, integer?
+---@field get_pixels fun(imageId: integer, x: integer?, y: integer?, width: integer?, height: integer?): integer[]|nil, integer|string?, integer?
 ---@field render_text_to_image fun(existingImgId: integer?, text: string, scale: integer?, r: integer?, g: integer?, b: integer?, quality: integer?, strokeR: integer?, strokeG: integer?, strokeB: integer?, strokeWidth: integer?): integer?, integer?, integer?
 ---@field draw_cube fun(id: integer, px: number, py: number, pz: number, rx: number, ry: number, rz: number, sx: number, sy: number, sz: number, r: integer, g: integer, b: integer, fillMode: CubeFillMode|boolean|integer?, textureSetId: integer?): nil
 ---@field draw_mesh fun(id: integer, vertices: Vertex3[], faces: MeshFace[], px: number, py: number, pz: number, rx: number, ry: number, rz: number, sx: number, sy: number, sz: number, r: integer, g: integer, b: integer, fillMode: CubeFillMode|boolean|integer?, textureSetId: integer?, uvs: table?): nil
@@ -924,6 +940,100 @@ function WindowObject:ImageStats()
     return 0, 0
 end
 
+---Makes a copy of an image. With `into`, copies over that image instead.
+---@param imageId integer
+---@param options ImageEditOptions?
+---@return integer? newImageId nil on failure, see the second value
+---@return integer|string? widthOrReason
+---@return integer? height
+function WindowObject:CopyImage(imageId, options)
+    if not (native_ok and type(window_interface) ~= "string") then return nil, "native window module is not available" end
+    if type(imageId) ~= "number" then return nil, "CopyImage: imageId is " .. type(imageId) .. ", expected a number" end
+    return window_interface.copy_image(imageId, options)
+end
+
+---Makes a resized copy of an image. Colour is blended in premultiplied alpha, so a colour hidden under transparent pixels
+---never leaks into the edge: scaling a sprite does not leave a light or grey outline. Shrinking averages every covered pixel
+---(no shimmer); enlarging is bilinear. Pass `{ filter = "nearest" }` for crisp pixel art.
+---
+---    local small = window:ResizeImage(sprite, 32, 32)
+---    window:ResizeImage(sprite, 64, 64, { into = thumb })   -- rebuild an existing image in place, no new id
+---@param imageId integer
+---@param width number New width in pixels (at least 1)
+---@param height number New height in pixels (at least 1)
+---@param options ImageEditOptions?
+---@return integer? newImageId nil on failure, see the second value
+---@return integer|string? widthOrReason
+---@return integer? height
+function WindowObject:ResizeImage(imageId, width, height, options)
+    if not (native_ok and type(window_interface) ~= "string") then return nil, "native window module is not available" end
+    if type(imageId) ~= "number" then return nil, "ResizeImage: imageId is " .. type(imageId) .. ", expected a number (did the image fail to load?)" end
+    if type(width) ~= "number" or type(height) ~= "number" then return nil, "ResizeImage: width and height must be numbers" end
+    return window_interface.resize_image(imageId, width, height, options)
+end
+
+---Makes a rotated copy of an image. Positive angles turn clockwise on screen. By default the result grows to hold the whole
+---rotated picture and the empty corners are transparent. Quarter turns (90, 180, 270 degrees) move pixels exactly, with no
+---softening. Edges are alpha-correct, like ResizeImage.
+---@param imageId integer
+---@param radians number
+---@param options ImageEditOptions?
+---@return integer? newImageId nil on failure, see the second value
+---@return integer|string? widthOrReason
+---@return integer? height
+function WindowObject:RotateImage(imageId, radians, options)
+    if not (native_ok and type(window_interface) ~= "string") then return nil, "native window module is not available" end
+    if type(imageId) ~= "number" then return nil, "RotateImage: imageId is " .. type(imageId) .. ", expected a number" end
+    if type(radians) ~= "number" then return nil, "RotateImage: radians must be a number" end
+    return window_interface.rotate_image(imageId, radians, options)
+end
+
+---Makes a cropped copy of an image. Any part of the rectangle outside the source is transparent.
+---@param imageId integer
+---@param x integer Left edge, 0-based
+---@param y integer Top edge, 0-based
+---@param width integer
+---@param height integer
+---@param options ImageEditOptions?
+---@return integer? newImageId nil on failure, see the second value
+---@return integer|string? widthOrReason
+---@return integer? height
+function WindowObject:CropImage(imageId, x, y, width, height, options)
+    if not (native_ok and type(window_interface) ~= "string") then return nil, "native window module is not available" end
+    if type(imageId) ~= "number" then return nil, "CropImage: imageId is " .. type(imageId) .. ", expected a number" end
+    return window_interface.crop_image(imageId, x, y, width, height, options)
+end
+
+---Makes a flipped copy of an image.
+---@param imageId integer
+---@param horizontal boolean? Mirror left to right
+---@param vertical boolean? Mirror top to bottom
+---@param options ImageEditOptions?
+---@return integer? newImageId nil on failure, see the second value
+---@return integer|string? widthOrReason
+---@return integer? height
+function WindowObject:FlipImage(imageId, horizontal, vertical, options)
+    if not (native_ok and type(window_interface) ~= "string") then return nil, "native window module is not available" end
+    if type(imageId) ~= "number" then return nil, "FlipImage: imageId is " .. type(imageId) .. ", expected a number" end
+    return window_interface.flip_image(imageId, horizontal, vertical, options)
+end
+
+---Reads pixels back as a row-major list of 0xAARRGGBB numbers (top row first). The whole image, or just a rectangle.
+---Together with FillPixels this lets a script read an image, change it and write it back.
+---@param imageId integer
+---@param x integer?
+---@param y integer?
+---@param width integer?
+---@param height integer?
+---@return integer[]? pixels nil on failure, see the second value
+---@return integer|string? widthOrReason
+---@return integer? height
+function WindowObject:GetPixels(imageId, x, y, width, height)
+    if not (native_ok and type(window_interface) ~= "string") then return nil, "native window module is not available" end
+    if type(imageId) ~= "number" then return nil, "GetPixels: imageId is " .. type(imageId) .. ", expected a number" end
+    return window_interface.get_pixels(imageId, x, y, width, height)
+end
+
 ---Draws raw image primitive directly to buffer.
 ---@param imageId integer Image handle ID
 ---@param x number X coordinate
@@ -1069,10 +1179,13 @@ function WindowObject:LoadImage(path, options)
     return window_interface.load_image(path, options)
 end
 
----Checks that an image id is still alive and returns its size. Use it to find out whether a nil or stale id is the problem.
+---Checks that an image id is still alive and returns its size and version. Use it to find out whether a nil or stale id is
+---the problem. The version changes every time the image's pixels change and is never reused, so anything you built from
+---the image (a rotated copy, a thumbnail) is stale exactly when its remembered version differs from this one.
 ---@param imageId integer
 ---@return integer? width
 ---@return integer|string? heightOrReason
+---@return integer? version
 function WindowObject:GetImageInfo(imageId)
     if not (native_ok and type(window_interface) ~= "string") then return nil, "native window module is not available" end
     if type(imageId) ~= "number" then return nil, "GetImageInfo: imageId is " .. type(imageId) .. ", expected a number" end

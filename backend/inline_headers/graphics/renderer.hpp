@@ -4,7 +4,7 @@
 #endif
 #define RENDERER_HPP
 
-#if !defined(__APPLE__) && !(defined(_WIN32) || defined(_WIN64))
+#if !(defined(_WIN32) || defined(_WIN64))
     #warning "Windows Operating System definition not found!"
 #elif defined(__APPLE__)
     #pragma endregion
@@ -210,6 +210,32 @@ inline void PutPixel(uint32_t* buffer, int bufWidth, int bufHeight, int x, int y
     }
 }
 
+// SOURCE-OVER blend of one straight-alpha pixel onto a destination pixel, for ANY destination: an opaque canvas (the CPU
+// rasteriser) or a transparent 2D overlay that a GPU or software backend later composites over the 3D picture.
+//
+// The two cases need different handling, and the old code only did the first:
+//   * destination OPAQUE      ->  the usual weighted average of the colours; the result stays opaque.
+//   * destination TRANSPARENT ->  the result is the SOURCE colour at the source's own alpha. The destination has no colour to
+//                                 average with (its 0x00000000 is "nothing", not black), and averaging with it is what drew a
+//                                 dark fringe on every soft edge and, when the alpha byte was left off, deleted opaque pixels.
+//   * in between              ->  the standard "over" operator on straight alpha, which covers both ends exactly.
+// `alpha` is the source coverage 0..1 (already multiplied by any per-pixel alpha). Returns the new pixel value.
+inline uint32_t SourceOver(uint32_t dst, uint32_t srcRgb, float alpha) {
+    if (!(alpha > 0.0f)) return dst;
+    if (alpha > 1.0f) alpha = 1.0f;
+    const float da = (float)((dst >> 24) & 0xFF) * (1.0f / 255.0f);
+    const float oa = alpha + da * (1.0f - alpha);                       // resulting alpha
+    if (!(oa > 0.0f)) return dst;
+    // colour = (src * a + dst * da * (1 - a)) / oa   -- weights by how much each layer really contributes
+    const float ws = alpha / oa, wd = (da * (1.0f - alpha)) / oa;
+    auto ch = [&](int sh) {
+        const float v = (float)((srcRgb >> sh) & 0xFF) * ws + (float)((dst >> sh) & 0xFF) * wd;
+        const int i = (int)(v + 0.5f); return (uint32_t)(i < 0 ? 0 : i > 255 ? 255 : i);
+    };
+    int ia = (int)(oa * 255.0f + 0.5f); if (ia > 255) ia = 255;
+    return ((uint32_t)ia << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
 // Blends an RGB color into an existing buffer pixel using an EXTERNALLY
 // supplied coverage/alpha in [0,1] (ignores whatever's in color's own alpha
 // byte). Used by anti-aliased rendering -- e.g. supersampled text -- where
@@ -218,15 +244,9 @@ inline void PutPixel(uint32_t* buffer, int bufWidth, int bufHeight, int x, int y
 inline void BlendPixel(uint32_t* buffer, int bufWidth, int bufHeight, int x, int y, uint32_t rgbColor, float alpha) {
     if (x < 0 || x >= bufWidth || y < 0 || y >= bufHeight) return;
     if (alpha <= 0.0f) return;
-    if (alpha >= 1.0f) {
-        buffer[y * bufWidth + x] = rgbColor;
-        return;
-    }
-    uint32_t dst = buffer[y * bufWidth + x];
-    uint8_t r = (uint8_t)(((rgbColor >> 16) & 0xFF) * alpha + ((dst >> 16) & 0xFF) * (1.0f - alpha));
-    uint8_t g = (uint8_t)(((rgbColor >> 8) & 0xFF) * alpha + ((dst >> 8) & 0xFF) * (1.0f - alpha));
-    uint8_t b = (uint8_t)((rgbColor & 0xFF) * alpha + (dst & 0xFF) * (1.0f - alpha));
-    buffer[y * bufWidth + x] = (0xFF << 24) | (uint32_t(r) << 16) | (uint32_t(g) << 8) | uint32_t(b);
+    uint32_t& d = buffer[y * bufWidth + x];
+    if (alpha >= 1.0f) { d = 0xFF000000u | (rgbColor & 0x00FFFFFFu); return; }      // fully covered: opaque, WITH its alpha byte
+    d = SourceOver(d, rgbColor, alpha);
 }
 
 // Generic supersampled anti-aliasing rasterizer: for every pixel in
@@ -565,12 +585,8 @@ inline void DrawImage(uint32_t* buffer, int bufW, int bufH, const ImageBuffer& i
             if (alpha == 255) {
                 buffer[py * bufW + px] = color;
             } else {
-                uint32_t dstColor = buffer[py * bufW + px];
-                float a = alpha / 255.0f;
-                uint8_t r = (uint8_t)(((color >> 16) & 0xFF) * a + ((dstColor >> 16) & 0xFF) * (1.0f - a));
-                uint8_t g = (uint8_t)(((color >> 8) & 0xFF) * a + ((dstColor >> 8) & 0xFF) * (1.0f - a));
-                uint8_t b = (uint8_t)((color & 0xFF) * a + (dstColor & 0xFF) * (1.0f - a));
-                buffer[py * bufW + px] = (0xFF << 24) | (r << 16) | (g << 8) | b;
+                uint32_t& d = buffer[py * bufW + px];
+                d = SourceOver(d, color, alpha * (1.0f / 255.0f));
             }
         }
     }

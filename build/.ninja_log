@@ -130,3 +130,12 @@
 778	8811	8180517273372042	CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.obj	d45d58a45dd09761
 8812	9184	8180517277046248	sound_native.dll	68b7c7d0394e7b66
 8812	9184	8180517277046248	libsound_native.dll.a	68b7c7d0394e7b66
+37	84	0	D:/MaxCore_REMASTERED/build/CMakeFiles/cmake.verify_globs	5a289ccbea969d7c
+89	1507	8181432388096750	CMakeFiles/lua_runner.dir/lua-5.7.2/src/maxcore_bootstrap.c.obj	9de358599711312c
+99	1772	8181432390723475	CMakeFiles/physics_management.dir/backend/physics_management.cpp.obj	12940fdbf872530f
+1507	1783	8181432390791838	max-core-lua.exe	2cc9b00991b31abe
+1772	1994	8181432392911299	physics_management.dll	e2210a9295fced04
+1772	1994	8181432392911299	libphysics_management.dll.a	e2210a9295fced04
+94	5553	8181432428467247	CMakeFiles/window_management.dir/backend/window_management.cpp.obj	2e8a8f98a0341e7c
+5553	5937	8181432432241270	window_management.dll	cde9d3ba7f473536
+5553	5937	8181432432241270	libwindow_management.dll.a	cde9d3ba7f473536

@@ -9,6 +9,7 @@ assert(RuntimeService:HasNative(), "native runtime scheduler is not available!")
 local ToolbarBorder = EngineCore.PseudoStylesClass.new("border", 150, 150, 150, 3)
 local ToolbarRound = EngineCore.PseudoStylesClass.new("corner", 8)
 local ShutdownEvent = EngineCore.Event.new("shutdown-program")
+local GamePhysicsWorld = GameWindow:CreatePhysicsWorld()
 local renderer = GameWindow:GetRenderer() or {}
 local wdx, wdy = GameWindow:GetDimensions()
 local toolbar_padding = 10
@@ -54,6 +55,7 @@ ToolbarInterface["items"] = {} --- @type RectObject[]
 local InventoryButton = GameWindow:CreateRect(0, 0)
 
 local ControlsText = GameWindow:CreateText("W A S D - MOVE, left / right - LOOK", nil, nil, 5)
+ControlsText:SetFont(CambiraFont)
 
 local function update_inventory_button()
     local ToolbarX, ToolbarY = ToolbarInterface:GetPosition()

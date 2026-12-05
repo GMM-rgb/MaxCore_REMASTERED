@@ -169,6 +169,18 @@ public:
     // Frees everything (module unload / full reset).
     void Clear() { images_.clear(); versions_.clear(); }
 
+    // A buffer the caller may CHANGE, for edits like set_pixel / fill_pixels. If no draw holds a snapshot of this image
+    // (the usual case: the registry is the only owner) it hands back the live buffer, so editing one pixel costs one
+    // write, not a copy of the whole image. If a snapshot IS out there, the image is copied first so that draw keeps
+    // seeing a consistent picture. Either way the version number moves on, so GPU caches rebuild. nullptr if unknown.
+    ImageBuffer* BeginEdit(int id) {
+        auto it = images_.find(id);
+        if (it == images_.end()) return nullptr;
+        if (it->second.use_count() > 1) it->second = std::make_shared<ImageBuffer>(*it->second);
+        versions_[id] = ++versionCounter_;
+        return it->second.get();
+    }
+
     // Read-only peek for existing code paths (DrawImage etc.) that only
     // need the buffer for the duration of one call.
     const ImageBuffer* Peek(int id) const {
