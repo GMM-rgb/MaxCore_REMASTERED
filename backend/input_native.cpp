@@ -93,6 +93,7 @@ static int KeyNameToVK(const char* name) {
         // Common control keys
         {"tab", 0x09},
         {"space", 0x20},
+        {" ", 0x20},
         {"return", 0x0D},
         {"enter", 0x0D},
         {"escape", 0x1B},
@@ -162,16 +163,27 @@ static int KeyNameToVK(const char* name) {
 
         // Punctuation keys (US-layout virtual-key positions)
         {"minus", 0xBD},
+        {"-", 0xBD},
         {"equals", 0xBB},
+        {"=", 0xBB},
         {"leftbracket", 0xDB},
+        {"[", 0xDB},
         {"rightbracket", 0xDD},
+        {"]", 0xDD},
         {"backslash", 0xDC},
+        {"\\", 0xDC},
         {"semicolon", 0xBA},
+        {";", 0xBA},
         {"apostrophe", 0xDE},
+        {"'", 0xDE},
         {"grave", 0xC0},
+        {"`", 0xC0},
         {"comma", 0xBC},
+        {",", 0xBC},
         {"period", 0xBE},
+        {".", 0xBE},
         {"slash", 0xBF},
+        {"/", 0xBF},
 
         // Existing mouse-state indices
         {"mouse1", 1},

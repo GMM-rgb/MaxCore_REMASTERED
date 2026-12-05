@@ -71,6 +71,7 @@ package.cpath = package.cpath .. ";" .. table.concat(cpath_patterns, ";")
 ---| "9"
 ---| "tab"
 ---| "space"
+---| " "
 ---| "return"
 ---| "enter"
 ---| "escape"
@@ -122,16 +123,27 @@ package.cpath = package.cpath .. ";" .. table.concat(cpath_patterns, ";")
 ---| "right"
 ---| "down"
 ---| "minus"
+---| "-"
 ---| "equals"
+---| "="
 ---| "leftbracket"
+---| "["
 ---| "rightbracket"
+---| "]"
 ---| "backslash"
+---| "\\"
 ---| "semicolon"
+---| ";"
 ---| "apostrophe"
+---| "'"
 ---| "grave"
+---| "`"
 ---| "comma"
+---| ","
 ---| "period"
+---| "."
 ---| "slash"
+---| "/"
 ---| "mouse1"
 ---| "mouse2"
 ---| "mouse3"
@@ -171,6 +183,7 @@ local KEY_MAP = {
     ["end"] = 0x23,
     ["pageup"] = 0x21,
     ["pagedown"] = 0x22,
+    [" "] = 0x20,
 
     -- Function keys
     ["f1"] = 0x70,
@@ -236,6 +249,18 @@ local KEY_MAP = {
     ["comma"] = 0xBC,
     ["period"] = 0xBE,
     ["slash"] = 0xBF,
+
+    ["-"] = 0xBD,
+    ["="] = 0xBB,
+    ["["] = 0xDB,
+    ["]"] = 0xDD,
+    ["\\"] = 0xDC,
+    [";"] = 0xBA,
+    ["'"] = 0xDE,
+    ["`"] = 0xC0,
+    [","] = 0xBC,
+    ["."] = 0xBE,
+    ["/"] = 0xBF,
 
     -- Mouse buttons (reserved state indices in the native module)
     ["mouse1"] = 1,

@@ -154,6 +154,5 @@ end)
 
 ShutdownEvent:Connect(function()
     RuntimeService._native:shutdown()
-    -- os.execute("clear")
     io:flush(); os.exit(true)
 end); RuntimeService:KeepAlive()

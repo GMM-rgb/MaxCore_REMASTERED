@@ -88,8 +88,6 @@ local PseudoModule = require("services.sub_modules.pseudo_styles") --- @diagnost
 local InstanceType = require("instance_type")
 local PlatformModule = require("utils.platform")
 
-require("services.sub_modules.string_modify")
-
 local framework_package = {
     VERSION = "1.6.0-REMASTERED",
 

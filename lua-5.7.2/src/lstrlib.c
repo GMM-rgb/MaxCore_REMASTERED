@@ -772,6 +772,50 @@ static void reprepstate (MatchState *ms) {
   lua_assert(ms->matchdepth == MAXCCALLS);
 }
 
+static int str_split(lua_State *L) {
+    size_t str_len = 0;
+    const char *str = luaL_checklstring(L, 1, &str_len);
+
+    const char *delim = NULL;
+    size_t delim_len = 0;
+
+    if (!lua_isnoneornil(L, 2)) {
+        delim = luaL_checklstring(L, 2, &delim_len);
+    }
+
+    lua_createtable(L, (int)str_len, 0);
+
+    size_t start = 0;
+    int index = 1;
+
+    if (!delim || delim_len == 0) {
+        for (size_t i = 0; i < str_len; ++i) {
+            lua_pushlstring(L, str + i, 1);
+            lua_rawseti(L, -2, index++);
+        }
+
+        return 1;
+    }
+
+    while (start <= str_len) {
+        size_t i = start;
+
+        while (i + delim_len <= str_len &&
+               memcmp(str + i, delim, delim_len) != 0) {
+            ++i;
+        }
+
+        lua_pushlstring(L, str + start, i - start);
+        lua_rawseti(L, -2, index++);
+
+        if (i + delim_len > str_len)
+            break;
+
+        start = i + delim_len;
+    }
+
+    return 1;
+}
 
 static int str_find_aux (lua_State *L, int find) {
   size_t ls, lp;
@@ -1860,6 +1904,7 @@ static const luaL_Reg strlib[] = {
   {"match", str_match},
   {"rep", str_rep},
   {"reverse", str_reverse},
+  {"split", str_split},
   {"sub", str_sub},
   {"upper", str_upper},
   {"pack", str_pack},

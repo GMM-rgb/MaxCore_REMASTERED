@@ -48,6 +48,11 @@ function table.reverse(t) end
 ---@return boolean|integer|nil success Exit status or success indicator, depending on the platform and Lua implementation.
 function os.execute(command) end
 
+---@param str string
+---@param delimiter? string
+---@return string[]
+function string.split(str, delimiter) end
+
 ---@type string
 _G.VERSION = string.char(0)
 
