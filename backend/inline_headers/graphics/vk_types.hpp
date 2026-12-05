@@ -19,7 +19,9 @@ VK_DEFINE_NDH(VkDescriptorSetLayout) VK_DEFINE_NDH(VkDescriptorPool) VK_DEFINE_N
 typedef int32_t VkResult; typedef uint32_t VkFlags; typedef uint64_t VkDeviceSize; typedef uint32_t VkBool32;
 
 enum : int32_t {
-    VK_SUCCESS = 0, VK_NOT_READY = 1, VK_TIMEOUT = 2, VK_SUBOPTIMAL_KHR = 1000001003, VK_ERROR_OUT_OF_DATE_KHR = -1000001004,
+    VK_SUCCESS = 0, VK_NOT_READY = 1, VK_TIMEOUT = 2, VK_INCOMPLETE = 5, VK_SUBOPTIMAL_KHR = 1000001003, VK_ERROR_OUT_OF_DATE_KHR = -1000001004,
+    // errors the loader probe has to tell apart (values from vulkan_core.h)
+    VK_ERROR_INITIALIZATION_FAILED = -3, VK_ERROR_LAYER_NOT_PRESENT = -6, VK_ERROR_EXTENSION_NOT_PRESENT = -7, VK_ERROR_FEATURE_NOT_PRESENT = -8, VK_ERROR_INCOMPATIBLE_DRIVER = -9,
     // structure types
     ST_APPLICATION_INFO = 0, ST_INSTANCE_CREATE_INFO = 1, ST_DEVICE_QUEUE_CREATE_INFO = 2, ST_DEVICE_CREATE_INFO = 3, ST_SUBMIT_INFO = 4, ST_MEMORY_ALLOCATE_INFO = 5, ST_FENCE_CREATE_INFO = 8,
     ST_BUFFER_CREATE_INFO = 12, ST_IMAGE_CREATE_INFO = 14, ST_IMAGE_VIEW_CREATE_INFO = 15, ST_SHADER_MODULE_CREATE_INFO = 16, ST_PIPELINE_SHADER_STAGE = 18, ST_PIPELINE_VERTEX_INPUT = 19,
@@ -31,6 +33,12 @@ enum : int32_t {
 
 struct VkApplicationInfo { int32_t sType; const void* pNext; const char* pApplicationName; uint32_t applicationVersion; const char* pEngineName; uint32_t engineVersion; uint32_t apiVersion; };
 struct VkInstanceCreateInfo { int32_t sType; const void* pNext; VkFlags flags; const VkApplicationInfo* pApplicationInfo; uint32_t enabledLayerCount; const char* const* ppEnabledLayerNames; uint32_t enabledExtensionCount; const char* const* ppEnabledExtensionNames; };
+// vkEnumerate{Instance,Device}ExtensionProperties fills these.
+struct VkExtensionProperties { char extensionName[256]; uint32_t specVersion; };
+// VkPhysicalDeviceType values
+enum : int32_t { PHYSICAL_DEVICE_TYPE_OTHER = 0, PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU = 1, PHYSICAL_DEVICE_TYPE_DISCRETE_GPU = 2, PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU = 3, PHYSICAL_DEVICE_TYPE_CPU = 4 };
+// VkInstanceCreateFlagBits: VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR (needs VK_KHR_portability_enumeration)
+static constexpr uint32_t INSTANCE_CREATE_ENUMERATE_PORTABILITY = 0x00000001u;
 struct VkQueueFamilyProperties { VkFlags queueFlags; uint32_t queueCount, timestampValidBits; uint32_t minImageTransferGranularity[3]; };
 struct VkDeviceQueueCreateInfo { int32_t sType; const void* pNext; VkFlags flags; uint32_t queueFamilyIndex, queueCount; const float* pQueuePriorities; };
 struct VkDeviceCreateInfo { int32_t sType; const void* pNext; VkFlags flags; uint32_t queueCreateInfoCount; const VkDeviceQueueCreateInfo* pQueueCreateInfos; uint32_t enabledLayerCount; const char* const* ppEnabledLayerNames; uint32_t enabledExtensionCount; const char* const* ppEnabledExtensionNames; const void* pEnabledFeatures; };

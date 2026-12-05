@@ -35,17 +35,24 @@
 
 namespace DrawBackendNS {
 namespace VkLoad {
-// The Vulkan loader's file name differs per OS. macOS has no Vulkan of its own: it is present only if the
-// user installed the Vulkan SDK / MoltenVK, so this simply fails there otherwise and the caller falls back.
-inline void* Open() {
+// ---------------------------------------------------------------------------------------------------------------
+// Finding a usable Vulkan.
+//
+// There is more than one way to reach Vulkan, and they need DIFFERENT setup:
+//   * the Vulkan LOADER (libvulkan, vulkan-1.dll, libvulkan.so.1): finds drivers through manifest files. On macOS the
+//     only driver is MoltenVK, a "portability" driver, which the loader HIDES unless the application opts in with
+//     the instance extension VK_KHR_portability_enumeration AND the matching create flag. Without the opt-in, or with
+//     no driver registered at all, vkCreateInstance returns VK_ERROR_INCOMPATIBLE_DRIVER (-9).
+//   * MoltenVK DIRECTLY (libMoltenVK.dylib): there is no loader in the way, so VK_KHR_portability_enumeration does not
+//     exist there (it belongs to the loader) and asking for it fails with VK_ERROR_EXTENSION_NOT_PRESENT (-7).
+// One fixed instance setup therefore cannot work for both. So nothing is assumed: each candidate is asked what instance
+// extensions it has, the instance is built from the answer, and the first candidate that really yields a device wins.
+// ---------------------------------------------------------------------------------------------------------------
+inline void* OpenNamed(const char* name) {
 #if defined(_WIN32) || defined(_WIN64)
-    return reinterpret_cast<void*>(LoadLibraryA("vulkan-1.dll"));
-#elif defined(__APPLE__)
-    const char* names[] = {"libvulkan.1.dylib", "libvulkan.dylib", "/usr/local/lib/libvulkan.1.dylib", "/opt/homebrew/lib/libvulkan.1.dylib", "libMoltenVK.dylib"};
-    for (const char* n : names) if (void* h = dlopen(n, RTLD_NOW | RTLD_LOCAL)) return h;
-    return nullptr;
+    return reinterpret_cast<void*>(LoadLibraryA(name));
 #else
-    return dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+    return dlopen(name, RTLD_NOW | RTLD_LOCAL);
 #endif
 }
 inline void* Sym(void* lib, const char* name) {
@@ -62,6 +69,126 @@ inline void Close(void* lib) {
 #else
     dlclose(lib);
 #endif
+}
+
+// One way of reaching Vulkan, in the order it should be tried.
+struct Candidate { const char* path; bool isLoader; };
+inline std::vector<Candidate> Candidates() {
+    std::vector<Candidate> c;
+#if defined(_WIN32) || defined(_WIN64)
+    c.push_back({"vulkan-1.dll", true});
+#elif defined(__APPLE__)
+    // The loader first (it honours VK_ICD_FILENAMES and a Vulkan SDK install), then MoltenVK itself so a machine that has
+    // MoltenVK but no registered ICD still works.
+    c.push_back({"libvulkan.1.dylib", true}); c.push_back({"libvulkan.dylib", true});
+    c.push_back({"/usr/local/lib/libvulkan.1.dylib", true}); c.push_back({"/opt/homebrew/lib/libvulkan.1.dylib", true});
+    c.push_back({"@executable_path/../Frameworks/libvulkan.1.dylib", true}); c.push_back({"@executable_path/../Frameworks/libMoltenVK.dylib", false});
+    c.push_back({"libMoltenVK.dylib", false}); c.push_back({"/usr/local/lib/libMoltenVK.dylib", false}); c.push_back({"/opt/homebrew/lib/libMoltenVK.dylib", false});
+#else
+    c.push_back({"libvulkan.so.1", true});
+#endif
+    return c;
+}
+// First library that opens. Kept so get_available_renderers and older callers still work; the real decision is Probe().
+inline void* Open() {
+    for (const Candidate& c : Candidates()) if (void* h = OpenNamed(c.path)) return h;
+    return nullptr;
+}
+
+// What Probe() learned about the best usable Vulkan on this machine.
+struct ProbeResult {
+    bool usable = false;                  // a graphics-capable device exists and an instance could be made for it
+    std::string reason;                   // when not usable: the specific reason, ready to show a user
+    std::string library;                  // which candidate worked, e.g. "libMoltenVK.dylib"
+    bool viaLoader = false;               // reached through the Vulkan loader (true) or MoltenVK directly (false)
+    bool useLoaderPortability = false;    // the instance must be created with VK_KHR_portability_enumeration + its flag
+    bool portabilityDevice = false;       // the chosen device is a portability device: VK_KHR_portability_subset must be enabled on it
+    int deviceType = 0;                   // Vk::PHYSICAL_DEVICE_TYPE_*
+    std::string deviceName;
+    bool realGpu = false;                 // a discrete, integrated or virtual GPU (not a CPU rasteriser such as llvmpipe)
+    std::string attempts;                 // everything that was tried, for the log
+};
+
+// Small helpers over a candidate library. `gip` is vkGetInstanceProcAddr.
+using GetInstProcFn = void* (*)(Vk::VkInstance, const char*);
+inline bool HasExt(const std::vector<Vk::VkExtensionProperties>& v, const char* name) { for (const auto& e : v) if (std::strcmp(e.extensionName, name) == 0) return true; return false; }
+
+// Opens candidates in order and returns the first one that gives a usable device. Never throws and frees everything it
+// opened. `wantPreferGpu` only affects the ORDER devices are ranked in; a CPU device is still reported (realGpu = false)
+// so the caller can decide whether it is worth using.
+inline ProbeResult Probe() {
+    using namespace Vk;
+    ProbeResult best; std::string tried;
+    auto note = [&](const std::string& s) { if (!tried.empty()) tried += "; "; tried += s; };
+    bool anyOpened = false;
+    for (const Candidate& cand : Candidates()) {
+        void* lib = OpenNamed(cand.path); if (!lib) continue; anyOpened = true;
+        const std::string label = std::string(cand.path) + (cand.isLoader ? " (loader)" : " (MoltenVK direct)");
+        auto gip = reinterpret_cast<GetInstProcFn>(Sym(lib, "vkGetInstanceProcAddr"));
+        if (!gip) { note(label + ": no vkGetInstanceProcAddr"); Close(lib); continue; }
+        auto enumExt = reinterpret_cast<VkResult (*)(const char*, uint32_t*, VkExtensionProperties*)>(gip(nullptr, "vkEnumerateInstanceExtensionProperties"));
+        auto createInst = reinterpret_cast<VkResult (*)(const VkInstanceCreateInfo*, const void*, VkInstance*)>(gip(nullptr, "vkCreateInstance"));
+        if (!createInst) { note(label + ": no vkCreateInstance"); Close(lib); continue; }
+        // 1. what does this instance level support? (Only the loader has portability_enumeration. Never request what is not there.)
+        std::vector<VkExtensionProperties> exts;
+        if (enumExt) { uint32_t n = 0; if (enumExt(nullptr, &n, nullptr) == VK_SUCCESS && n > 0 && n < 4096) { exts.resize(n); if (enumExt(nullptr, &n, exts.data()) < 0) exts.clear(); else exts.resize(n); } }
+        const bool canEnumPortability = HasExt(exts, "VK_KHR_portability_enumeration");
+        // 2. try the setups worth trying. PLAIN first: a machine with an ordinary GPU driver needs no portability opt-in, and adding
+        //    it for nothing only makes some validation layers complain. Only if the plain instance cannot be created (the loader
+        //    returns -9 because the only driver is a portability one such as MoltenVK, which it hides from apps that did not opt in)
+        //    is the opt-in tried, and only when this instance level actually offers the extension.
+        struct Try { bool portability; };
+        std::vector<Try> tries; tries.push_back({false}); if (canEnumPortability) tries.push_back({true});
+        VkInstance inst = nullptr; bool usedPortability = false; VkResult lastR = VK_SUCCESS;
+        for (const Try& t : tries) {
+            const char* names[] = {"VK_KHR_portability_enumeration"};
+            VkApplicationInfo app = {ST_APPLICATION_INFO, nullptr, "MaxCore", 1, "MaxCore", 1, (1u << 22) | (1u << 12)};
+            VkInstanceCreateInfo ci = {ST_INSTANCE_CREATE_INFO, nullptr, t.portability ? INSTANCE_CREATE_ENUMERATE_PORTABILITY : 0u, &app, 0, nullptr, t.portability ? 1u : 0u, t.portability ? names : nullptr};
+            lastR = createInst(&ci, nullptr, &inst);
+            if (lastR == VK_SUCCESS) { usedPortability = t.portability; break; }
+            inst = nullptr;
+        }
+        if (!inst) {
+            note(label + ": vkCreateInstance failed (VkResult " + std::to_string(lastR) + (lastR == VK_ERROR_INCOMPATIBLE_DRIVER ? ", no Vulkan driver is registered for it" : "") + ")");
+            Close(lib); continue;
+        }
+        // 3. devices
+        auto destroyInst = reinterpret_cast<void (*)(VkInstance, const void*)>(gip(inst, "vkDestroyInstance"));
+        auto enumDev = reinterpret_cast<VkResult (*)(VkInstance, uint32_t*, VkPhysicalDevice*)>(gip(inst, "vkEnumeratePhysicalDevices"));
+        auto getProps = reinterpret_cast<void (*)(VkPhysicalDevice, void*)>(gip(inst, "vkGetPhysicalDeviceProperties"));
+        auto getQF = reinterpret_cast<void (*)(VkPhysicalDevice, uint32_t*, VkQueueFamilyProperties*)>(gip(inst, "vkGetPhysicalDeviceQueueFamilyProperties"));
+        auto enumDevExt = reinterpret_cast<VkResult (*)(VkPhysicalDevice, const char*, uint32_t*, VkExtensionProperties*)>(gip(inst, "vkEnumerateDeviceExtensionProperties"));
+        uint32_t nd = 0; if (enumDev && enumDev(inst, &nd, nullptr) < 0) nd = 0;
+        if (nd == 0 || !getProps || !getQF) { note(label + ": instance created but no Vulkan device is present"); if (destroyInst) destroyInst(inst, nullptr); Close(lib); continue; }
+        std::vector<VkPhysicalDevice> devs(nd); enumDev(inst, &nd, devs.data()); devs.resize(nd);
+        struct Props { uint32_t apiVersion, driverVersion, vendorID, deviceID; int deviceType; char name[256]; uint8_t rest[1024]; };
+        int bestScore = -1; ProbeResult here;
+        for (VkPhysicalDevice d : devs) {
+            Props p; std::memset(&p, 0, sizeof p); getProps(d, &p);
+            uint32_t nq = 0; getQF(d, &nq, nullptr); if (nq == 0 || nq > 64) continue; std::vector<VkQueueFamilyProperties> q(nq); getQF(d, &nq, q.data());
+            bool graphics = false; for (uint32_t i = 0; i < nq; ++i) if (q[i].queueFlags & QUEUE_GRAPHICS) { graphics = true; break; }
+            if (!graphics) continue;
+            bool portabilityDev = false;
+            if (enumDevExt) { uint32_t ne = 0; if (enumDevExt(d, nullptr, &ne, nullptr) == VK_SUCCESS && ne > 0 && ne < 4096) { std::vector<VkExtensionProperties> de(ne); if (enumDevExt(d, nullptr, &ne, de.data()) >= 0) { de.resize(ne); portabilityDev = HasExt(de, "VK_KHR_portability_subset"); } } }
+            // Rank: a real GPU beats a CPU rasteriser. Discrete beats integrated.
+            const int score = p.deviceType == PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 4 : p.deviceType == PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 3 : p.deviceType == PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU ? 2 : p.deviceType == PHYSICAL_DEVICE_TYPE_CPU ? 0 : 1;
+            if (score > bestScore) {
+                bestScore = score; here.usable = true; here.deviceType = p.deviceType; here.deviceName = p.name; here.portabilityDevice = portabilityDev;
+                here.realGpu = p.deviceType == PHYSICAL_DEVICE_TYPE_DISCRETE_GPU || p.deviceType == PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU || p.deviceType == PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU;
+            }
+        }
+        if (destroyInst) destroyInst(inst, nullptr);
+        Close(lib);
+        if (!here.usable) { note(label + ": devices found but none has a graphics queue"); continue; }
+        here.library = cand.path; here.viaLoader = cand.isLoader; here.useLoaderPortability = usedPortability;
+        note(label + ": OK, " + here.deviceName);
+        // A real GPU ends the search. A CPU device is kept as a fallback in case nothing better turns up further down the list.
+        if (!best.usable || (here.realGpu && !best.realGpu)) best = here;
+        if (here.realGpu) break;
+    }
+    best.attempts = tried;
+    if (!best.usable) best.reason = anyOpened ? ("Vulkan is installed but unusable (" + tried + ")") : "no Vulkan loader or MoltenVK was found on this machine";
+    return best;
 }
 } // namespace VkLoad
 
@@ -162,6 +289,7 @@ private:
     // Vulkan objects and entry points are defined in the .inl next to this header (kept out of line for readability).
     // ---- loader and objects ----
     void* lib_ = nullptr;
+    bool useDevicePortabilitySubset_ = false;   // the chosen device advertises VK_KHR_portability_subset, so it must be enabled
     using GetInstProc = void* (*)(Vk::VkInstance, const char*);
     using GetDevProc = void* (*)(Vk::VkDevice, const char*);
     GetInstProc getInstProc_ = nullptr;
@@ -321,18 +449,24 @@ inline void VulkanDrawBackend::EndOneShot(VkCommandBuffer cb) {
 
 inline bool VulkanDrawBackend::Init(int w, int h, std::string& err) {
     w_ = w; h_ = h;
-    lib_ = VkLoad::Open();
-    if (!lib_) { err = "the Vulkan loader was not found on this machine"; return false; }
+    // Ask what Vulkan this machine really has, and build everything from the answer (see VkLoad::Probe).
+    const VkLoad::ProbeResult probe = VkLoad::Probe();
+    if (!probe.usable) { err = probe.reason; return false; }
+    lib_ = VkLoad::OpenNamed(probe.library.c_str());
+    if (!lib_) { err = "the Vulkan library " + probe.library + " opened during the probe but not now"; return false; }
+    useDevicePortabilitySubset_ = probe.portabilityDevice;
     getInstProc_ = reinterpret_cast<GetInstProc>(VkLoad::Sym(lib_, "vkGetInstanceProcAddr"));
     if (!getInstProc_) { err = "vkGetInstanceProcAddr missing"; return false; }
 
+    // Only the loader has VK_KHR_portability_enumeration, and it is only asked for when the probe needed it to find the driver.
     const char* instanceExtensions[] = { "VK_KHR_portability_enumeration" };
     auto createInstance = reinterpret_cast<VkResult (*)(const VkInstanceCreateInfo*, const void*, VkInstance*)>(getInstProc_(nullptr, "vkCreateInstance"));
     if (!createInstance) { err = "vkCreateInstance missing"; return false; }
-    VkApplicationInfo app = { ST_APPLICATION_INFO, nullptr, "MaxCore", 1, "MaxCore", 1, (1u << 22) | (1u << 12) };
-    VkInstanceCreateInfo ci = { ST_INSTANCE_CREATE_INFO, nullptr, 0, &app, 0, nullptr, 0, nullptr};
-    VkResult instanceResult = createInstance(&ci, nullptr, &inst_);
+    VkApplicationInfo app = {ST_APPLICATION_INFO, nullptr, "MaxCore", 1, "MaxCore", 1, (1u << 22) | (1u << 12)};
+    VkInstanceCreateInfo ci = {ST_INSTANCE_CREATE_INFO, nullptr, probe.useLoaderPortability ? INSTANCE_CREATE_ENUMERATE_PORTABILITY : 0u, &app, 0, nullptr,
+                               probe.useLoaderPortability ? 1u : 0u, probe.useLoaderPortability ? instanceExtensions : nullptr};
 
+    VkResult instanceResult = createInstance(&ci, nullptr, &inst_);
     if (instanceResult != VK_SUCCESS) {
         err = "vkCreateInstance failed (VkResult " + std::to_string(instanceResult) + ")";
         return false;
@@ -366,7 +500,10 @@ inline bool VulkanDrawBackend::Init(int w, int h, std::string& err) {
     getDevProc_ = reinterpret_cast<GetDevProc>(getInstProc_(inst_, "vkGetDeviceProcAddr"));
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci = {ST_DEVICE_QUEUE_CREATE_INFO, nullptr, 0, family_, 1, &prio};
-    VkDeviceCreateInfo dci = {ST_DEVICE_CREATE_INFO, nullptr, 0, 1, &qci, 0, nullptr, 0, nullptr, nullptr};
+    // A portability device (MoltenVK) must have VK_KHR_portability_subset enabled: the specification requires an application to
+    // enable it whenever the physical device advertises it.
+    const char* deviceExtensions[] = { "VK_KHR_portability_subset" };
+    VkDeviceCreateInfo dci = {ST_DEVICE_CREATE_INFO, nullptr, 0, 1, &qci, 0, nullptr, useDevicePortabilitySubset_ ? 1u : 0u, useDevicePortabilitySubset_ ? deviceExtensions : nullptr, nullptr};
     if (createDevice(phys_, &dci, nullptr, &dev_) != VK_SUCCESS) { err = "vkCreateDevice failed"; return false; }
 
 #define VKLOAD(member, name) do { member = Dev<decltype(member)>(name); if (!member) { err = std::string("missing ") + name; return false; } } while (0)
