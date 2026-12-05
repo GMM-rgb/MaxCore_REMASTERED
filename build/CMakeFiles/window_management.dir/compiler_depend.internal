@@ -1088,6 +1088,7 @@ CMakeFiles/window_management.dir/backend/window_management.cpp.o
  /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/gl_context.hpp
  /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/gl_draw_backend.hpp
  /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/icon_decode.hpp
+ /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/image_ops.hpp
  /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/near_clip.hpp
  /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/renderer.hpp
  /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/simd_sample.hpp

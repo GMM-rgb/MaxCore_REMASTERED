@@ -1087,6 +1087,7 @@ CMakeFiles/window_management.dir/backend/window_management.cpp.o: /Users/maximus
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/gl_context.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/gl_draw_backend.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/icon_decode.hpp \
+  /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/image_ops.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/near_clip.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/renderer.hpp \
   /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/simd_sample.hpp \
@@ -2087,6 +2088,8 @@ CMakeFiles/window_management.dir/backend/window_management.cpp.o: /Users/maximus
 /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/c++/v1/__thread/timed_backoff_policy.h:
 
 /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/c++/v1/__locale_dir/support/apple.h:
+
+/Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/inline_headers/graphics/image_ops.hpp:
 
 /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/c++/v1/__type_traits/is_final.h:
 
