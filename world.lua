@@ -1,3 +1,4 @@
+
 ---@alias ChildrenEventDictionary { ["event"]: Event, ["connection"]: EventConnection }
 local GraphicService = EngineCore:LoadService("WindowService")
 local RuntimeService = EngineCore:LoadService("RunnerService")
@@ -12,11 +13,26 @@ local ShutdownEvent = EngineCore.Event.new("shutdown-program")
 local GamePhysicsWorld = GameWindow:CreatePhysicsWorld()
 local renderer = GameWindow:GetRenderer() or {}
 local wdx, wdy = GameWindow:GetDimensions()
-local half_vector =Vector3.new(2, 2, 2)
+local half_vector = Vector3.new(2, 2, 2)
 local toolbar_padding = 10
 
+-- Global inventory layout configuration.
+local InventoryLayout = {
+    Padding = Vector2.new(toolbar_padding, toolbar_padding),
+
+    -- Button dimensions relative to the toolbar's available content area.
+    ButtonScale = 1.0,
+
+    -- Image dimensions relative to the inventory button's available area.
+    ImageScale = 0.65,
+
+    -- Image dimension constraints.
+    MinImageSize = 16,
+    MaxImageSize = 64,
+}
+
 GameWindow:SetAliasingQuality("2d", GraphicService:GetMaxAliasingQuality())
-GameWindow:SetIcon("./resources/app_default.png", { scope ="window" })
+GameWindow:SetIcon("./resources/app_default.png", { scope = "window" })
 EngineCore.ColorPrint("INFO", renderer.description, "NAME:\t" .. renderer.name:upper())
 local CambriaFontData = StorageService:GetFile("./fonts/cambria_math.ttf"):Read()
 local CambiraFont = GameWindow:LoadFontData(CambriaFontData or utf8.char(0))
@@ -33,7 +49,8 @@ GameWindow:SetActiveCamera(MainCamera)
 local Terrain = GameWindow:CreateMesh()
 local BackpackIconId, BackpackWidth, BackpackHeight = GameWindow:LoadImage("E:/backpack-icon.png")
 
-assert(type(BackpackWidth) == "number", "image failed to load:" .. BackpackWidth)
+assert(type(BackpackWidth) == "number", "image failed to load:" .. tostring(BackpackWidth))
+assert(type(BackpackHeight) == "number", "image height failed to load")
 
 local TestCube = GameWindow:CreateCube(2.5, 0.25, -2.5, 1)
 local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
@@ -76,39 +93,69 @@ local ControlsText = GameWindow:CreateText("W A S D - MOVE, left / right - LOOK"
 ControlsText:SetFont(CambiraFont)
 
 local BackpackImage = GameWindow:CreateImageObject(assert(BackpackIconId))
-BackpackImage:SetSize(32, 32)
 
 local function update_inventory_button()
     local ToolbarX, ToolbarY = ToolbarInterface:GetPosition()
+    local ToolbarSize = ToolbarInterface.Size
+    local Padding = InventoryLayout.Padding
 
-    local InventoryButtonPosition = Vector2.new(ToolbarX + toolbar_padding, ToolbarY + toolbar_padding)
-    InventoryButton:SetPosition(InventoryButtonPosition)
+    -- Calculate the available content area inside the toolbar.
+    local AvailableWidth = math.max(0, ToolbarSize.w - Padding.x * 2)
+    local AvailableHeight = math.max(0, ToolbarSize.h - Padding.y * 2)
 
-    InventoryButton.Size.h = ToolbarInterface.Size.h - toolbar_padding * 2
-    InventoryButton.Size.w = BackpackWidth
+    -- Allocate the inventory button's dimensions from its parent.
+    local ButtonHeight = AvailableHeight * InventoryLayout.ButtonScale
+    local ButtonWidth = math.min(AvailableWidth, ButtonHeight)
 
+    InventoryButton.Size.w = ButtonWidth
+    InventoryButton.Size.h = ButtonHeight
+
+    InventoryButton:SetPosition(
+        Vector2.new(ToolbarX, ToolbarY) + Padding
+    )
+
+    -- Calculate the available dimensions for the backpack image.
+    local ImageAvailableWidth = ButtonWidth * InventoryLayout.ImageScale
+    local ImageAvailableHeight = ButtonHeight * InventoryLayout.ImageScale
+
+    -- Preserve the original image aspect ratio while fitting its allocated area.
+    local ImageScale = math.min(
+        ImageAvailableWidth / BackpackWidth,
+        ImageAvailableHeight / BackpackHeight
+    )
+
+    -- Apply the maximum image dimension constraint.
+    ImageScale = math.min(
+        ImageScale,
+        InventoryLayout.MaxImageSize / math.max(BackpackWidth, BackpackHeight)
+    )
+
+    local BackpackImageWidth = BackpackWidth * ImageScale
+    local BackpackImageHeight = BackpackHeight * ImageScale
+
+    -- Center the backpack image horizontally and vertically inside its button.
     local pos_x, pos_y = InventoryButton:GetPosition()
     local BackpackPosition = Vector2.new(pos_x, pos_y)
 
-    BackpackHeight = InventoryButton.Size.h * 0.65
-
-    local BackpackImageWidth = BackpackHeight
-
-    BackpackImage:SetSize(BackpackImageWidth, BackpackHeight)
+    BackpackImage:SetSize(BackpackImageWidth, BackpackImageHeight)
 
     BackpackImage:SetPosition(
         BackpackPosition + Vector2.new(
-            (InventoryButton.Size.w - BackpackImageWidth) / 2,
-            (InventoryButton.Size.h - BackpackHeight) / 2
+            (ButtonWidth - BackpackImageWidth) / 2,
+            (ButtonHeight - BackpackImageHeight) / 2
         )
     )
 end
 
 ---@return nil
 local function update_toolbar_position()
-    local toolbar_pos_x = (wdx / 2) - (ToolbarInterface.Size.w / 2) -- calculate based on width and window x dimension
-    ToolbarInterface:SetPosition(Vector2.new(toolbar_pos_x, wdy - ToolbarInterface.Size.h - 10))
+    -- Resize the toolbar before calculating its horizontal position.
     ToolbarInterface.Size.w = wdx - 20
+
+    local toolbar_pos_x = (wdx / 2) - (ToolbarInterface.Size.w / 2)
+    local toolbar_pos_y = wdy - ToolbarInterface.Size.h - 10
+
+    ToolbarInterface:SetPosition(Vector2.new(toolbar_pos_x, toolbar_pos_y))
     update_inventory_button()
 end
 
@@ -127,7 +174,6 @@ local InterfaceConnection, InterfaceJob = RuntimeService.RenderStepped:Connect(f
     local theight = baseHeight * scale
 
     local finalX = wdx - twidth - paddingX
-    -- Stick it to the top by using paddingY directly
     local finalY = paddingY
 
     ControlsText:SetPosition(Vector2.new(finalX, finalY))
