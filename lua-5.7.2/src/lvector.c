@@ -33,30 +33,72 @@ static MaxCoreVector *Vector_Push(lua_State *L, const char *Metatable, lua_Numbe
 
 /* Shared arithmetic */
 
-static int Vector_Operate(lua_State *L, const char *Metatable, VectorOperation Operation, int Dimensions) {
-    MaxCoreVector *A = Vector_Check(L, 1, Metatable);
-    MaxCoreVector *B = Vector_Check(L, 2, Metatable);
+static void Vector_ReadOperand(
+    lua_State *L,
+    int Index,
+    const char *Metatable,
+    lua_Number *X,
+    lua_Number *Y,
+    lua_Number *Z
+) {
+    MaxCoreVector *V = (MaxCoreVector *)luaL_testudata(L, Index, Metatable);
+
+    if (V) {
+        *X = V->x;
+        *Y = V->y;
+        *Z = V->z;
+        return;
+    }
+
+    /* A standalone number is broadcast to every component. */
+    lua_Number Scalar = luaL_checknumber(L, Index);
+
+    *X = Scalar;
+    *Y = Scalar;
+    *Z = Scalar;
+}
+
+static int Vector_Operate(
+    lua_State *L,
+    const char *Metatable,
+    VectorOperation Operation,
+    int Dimensions
+) {
+    lua_Number AX, AY, AZ;
+    lua_Number BX, BY, BZ;
+
+    Vector_ReadOperand(L, 1, Metatable, &AX, &AY, &AZ);
+    Vector_ReadOperand(L, 2, Metatable, &BX, &BY, &BZ);
+
     lua_Number X, Y, Z = 0;
 
     switch (Operation) {
         case VECTOR_ADD:
-            X = A->x + B->x; Y = A->y + B->y;
-            if (Dimensions == 3) Z = A->z + B->z;
+            X = AX + BX;
+            Y = AY + BY;
+            if (Dimensions == 3) Z = AZ + BZ;
             break;
+
         case VECTOR_SUB:
-            X = A->x - B->x; Y = A->y - B->y;
-            if (Dimensions == 3) Z = A->z - B->z;
+            X = AX - BX;
+            Y = AY - BY;
+            if (Dimensions == 3) Z = AZ - BZ;
             break;
+
         case VECTOR_MULT:
-            X = A->x * B->x; Y = A->y * B->y;
-            if (Dimensions == 3) Z = A->z * B->z;
+            X = AX * BX;
+            Y = AY * BY;
+            if (Dimensions == 3) Z = AZ * BZ;
             break;
+
         case VECTOR_DIV:
-            X = A->x / B->x; Y = A->y / B->y;
-            if (Dimensions == 3) Z = A->z / B->z;
+            X = AX / BX;
+            Y = AY / BY;
+            if (Dimensions == 3) Z = AZ / BZ;
             break;
+
         default:
-            luaL_error(L, "unknown vector operation");
+            return luaL_error(L, "unknown vector operation");
     }
 
     Vector_Push(L, Metatable, X, Y, Z);

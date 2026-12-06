@@ -428,7 +428,7 @@ local defaultIconPaths = nil
 ---@field private _activeCamera CameraObject?
 ---@field private _activeLight LightObject?
 ---@field private _physicsWorld PhysicsWorld?
----@field private _physicsLinks table[] # {gameObject=GameObject, body=PhysicsBody} pairs synced every StepPhysics
+---@field private _physicsLinks {gameObject: GameObject, body: PhysicsBody}[] # {gameObject=GameObject, body=PhysicsBody} pairs synced every StepPhysics
 local WindowObject = {}
 WindowObject.__index = WindowObject
 InstanceTyping.SetType(WindowObject, "WindowObject")
@@ -1591,8 +1591,8 @@ function WindowObject:StepPhysics(dt)
     local bodyIdToBody = {}
 
     for _, link in ipairs(self._physicsLinks) do
-        local x, y, z = link.body:GetPosition()
-        link.gameObject:SetPosition(x, y, z)
+        local position = Vector3.new(link.body:GetPosition())
+        link.gameObject:SetPosition(position)
 
         local rx, ry, rz = link.body:GetRotation()
         link.gameObject:SetRotation(rx, ry, rz)

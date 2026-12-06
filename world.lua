@@ -3,7 +3,7 @@ local GraphicService = EngineCore:LoadService("WindowService")
 local RuntimeService = EngineCore:LoadService("RunnerService")
 local StorageService = EngineCore:LoadService("StorageService")
 local InputService = EngineCore:LoadService("InputService")
-local <const> GameWindow = GraphicService:CreateWindow("my world", 500, 400, { renderer = "auto" })
+local <const> GameWindow = GraphicService:CreateWindow("my world", 1680, 1080, { renderer = "auto" })
 assert(GameWindow, "game window failed to be instanced, insufficent perms!")
 assert(RuntimeService:HasNative(), "native runtime scheduler is not available!")
 local ToolbarBorder = EngineCore.PseudoStylesClass.new("border", 150, 150, 150, 3)
@@ -12,9 +12,10 @@ local ShutdownEvent = EngineCore.Event.new("shutdown-program")
 local GamePhysicsWorld = GameWindow:CreatePhysicsWorld()
 local renderer = GameWindow:GetRenderer() or {}
 local wdx, wdy = GameWindow:GetDimensions()
+local half_vector =Vector3.new(2, 2, 2)
 local toolbar_padding = 10
 
-GameWindow:SetAliasingQuality("2d", 4)
+GameWindow:SetAliasingQuality("2d", GraphicService:GetMaxAliasingQuality())
 GameWindow:SetIcon("./resources/app_default.png", { scope ="window" })
 EngineCore.ColorPrint("INFO", renderer.description, "NAME:\t" .. renderer.name:upper())
 local CambriaFontData = StorageService:GetFile("./fonts/cambria_math.ttf"):Read()
@@ -30,15 +31,24 @@ GameWindow:SetActiveLight(SceneLight)
 GameWindow:SetActiveCamera(MainCamera)
 
 local Terrain = GameWindow:CreateMesh()
-local TestCube = GameWindow:CreateCube(0, 0, 5, 1)
-TestCube:SetRotation(0, 45, 0)
+local BackpackIconId, BackpackWidth, BackpackHeight = GameWindow:LoadImage("E:/backpack-icon.png")
+
+assert(type(BackpackWidth) == "number", "image failed to load:" .. BackpackWidth)
+
+local TestCube = GameWindow:CreateCube(2.5, 0.25, -2.5, 1)
+local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
+local ShapeBox = Vector3.new(TestCube:GetScale()) / half_vector - 0.25
+
+TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
+TestCubeHull:SetRotationLocked(true)
+TestCube:SetScale(0.5, 0.5, 0.5)
 TestCube:SetFillMode("solid")
 
 Terrain:SetVertices({
     { 0, 0,  0 }, -- Vertex 1
     { 0, 0, -5 }, -- Vertex 2
     { 5, 0, -5 }, -- Vertex 3
-    { 5, 0,  0 },  -- Vertex 4
+    { 5, 0,  0 }, -- Vertex 4
 })
 
 Terrain:SetFaces({
@@ -46,22 +56,52 @@ Terrain:SetFaces({
     { 1, 3, 4 },
 })
 
+local TerrainHull = assert(GameWindow:BindPhysics(Terrain))
+
+-- Configure terrain collision.
+TerrainHull:SetShapeBox(5, 0.01, 5)
+TerrainHull:SetStatic(true)
+
+-- Render terrain as a wireframe.
 Terrain:SetFillMode("wireframe")
 
-local ToolbarInterface = GameWindow:CreateRect(0, 0, 200, 50, 210, 210, 210)
+local ToolbarInterface = GameWindow:CreateRect(0, 0, 200, 100, 210, 210, 210)
 ToolbarInterface = ToolbarInterface:ApplyStyle(ToolbarBorder)
 ToolbarInterface = ToolbarInterface:ApplyStyle(ToolbarRound)
 ToolbarInterface["items"] = {} --- @type RectObject[]
+
 local InventoryButton = GameWindow:CreateRect(0, 0)
 
 local ControlsText = GameWindow:CreateText("W A S D - MOVE, left / right - LOOK", nil, nil, 5)
 ControlsText:SetFont(CambiraFont)
 
+local BackpackImage = GameWindow:CreateImageObject(assert(BackpackIconId))
+BackpackImage:SetSize(32, 32)
+
 local function update_inventory_button()
     local ToolbarX, ToolbarY = ToolbarInterface:GetPosition()
-    InventoryButton:SetPosition(Vector2.new(ToolbarX + toolbar_padding, ToolbarY + toolbar_padding))
+
+    local InventoryButtonPosition = Vector2.new(ToolbarX + toolbar_padding, ToolbarY + toolbar_padding)
+    InventoryButton:SetPosition(InventoryButtonPosition)
+
     InventoryButton.Size.h = ToolbarInterface.Size.h - toolbar_padding * 2
-    InventoryButton.Size.w = 50 % ToolbarInterface.Size.w
+    InventoryButton.Size.w = BackpackWidth
+
+    local pos_x, pos_y = InventoryButton:GetPosition()
+    local BackpackPosition = Vector2.new(pos_x, pos_y)
+
+    BackpackHeight = InventoryButton.Size.h * 0.65
+
+    local BackpackImageWidth = BackpackHeight
+
+    BackpackImage:SetSize(BackpackImageWidth, BackpackHeight)
+
+    BackpackImage:SetPosition(
+        BackpackPosition + Vector2.new(
+            (InventoryButton.Size.w - BackpackImageWidth) / 2,
+            (InventoryButton.Size.h - BackpackHeight) / 2
+        )
+    )
 end
 
 ---@return nil
@@ -126,6 +166,8 @@ RuntimeService.Stepped:Connect(function(dt)
         end
     end
 
+    GameWindow:StepPhysics(dt)
+    InputService:SetGlobalInput(GameWindow:IsFocused())
     local currentRotation = Vector3.new(MainCamera:GetRotation())
     local rotationChange = Vector3.new(0, 0, 0)
 

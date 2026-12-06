@@ -57,21 +57,27 @@ function string.split(str, delimiter) end
 _G.VERSION = string.char(0)
 
 ----------------------------------------------------------------
+-- Vector (Generic Base)
+----------------------------------------------------------------
+
+---@class Vector<T>
+---@field Magnitude number
+---@field Unit T
+---@field Dot fun(self: T, other: T): number
+
+----------------------------------------------------------------
 -- Vector2
 ----------------------------------------------------------------
 
----@class Vector2
+---@class Vector2 : Vector<Vector2>
 ---@field X number
 ---@field Y number
 ---@field x number
 ---@field y number
----@field Magnitude number
----@field Unit Vector2
----@field Dot fun(self: Vector2, other: Vector2): number
----@operator add(Vector2): Vector2
----@operator sub(Vector2): Vector2
----@operator div(Vector2): Vector2
----@operator mul(Vector2): Vector2
+---@operator add(Vector2|number): Vector2
+---@operator sub(Vector2|number): Vector2
+---@operator div(Vector2|number): Vector2
+---@operator mul(Vector2|number): Vector2
 ---@operator unm: Vector2
 
 ---@class vtwlib
@@ -86,21 +92,18 @@ Vector2 = {
 -- Vector3
 ----------------------------------------------------------------
 
----@class Vector3
+---@class Vector3 : Vector<Vector3>
 ---@field X number
 ---@field Y number
 ---@field Z number
 ---@field x number
 ---@field y number
 ---@field z number
----@field Magnitude number
----@field Unit Vector3
----@field Dot fun(self: Vector3, other: Vector3): number
 ---@field Cross fun(self: Vector3, other: Vector3): Vector3
----@operator add(Vector3): Vector3
----@operator sub(Vector3): Vector3
----@operator div(Vector3): Vector3
----@operator mul(Vector3): Vector3
+---@operator add(Vector3|number): Vector3
+---@operator sub(Vector3|number): Vector3
+---@operator div(Vector3|number): Vector3
+---@operator mul(Vector3|number): Vector3
 ---@operator unm: Vector3
 
 ---@class vthlib
