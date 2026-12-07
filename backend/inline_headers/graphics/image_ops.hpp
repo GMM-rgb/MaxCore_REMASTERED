@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cmath>
 #include <vector>
+#include <iostream>
 #include <algorithm>
 
 namespace ImageOps {
@@ -64,6 +65,7 @@ inline Px AtOrClear(const Image& s, int x, int y) {
 }
 
 // ------------------------------------------------------------------ resize
+
 // Returns false for a bad size. `out` is only written on success.
 inline bool Resize(const Image& src, int dw, int dh, Filter filter, Image& out) {
     if (src.width <= 0 || src.height <= 0 || dw <= 0 || dh <= 0) return false;
@@ -115,6 +117,7 @@ inline bool Resize(const Image& src, int dw, int dh, Filter filter, Image& out) 
 }
 
 // ------------------------------------------------------------------ crop / flip
+
 inline bool Crop(const Image& src, int x, int y, int w, int h, Image& out) {
     if (src.width <= 0 || w <= 0 || h <= 0 || (long long)w * h > kMaxPixels) return false;
     Image r; r.width = w; r.height = h; r.pixels.assign((size_t)w * (size_t)h, 0u);        // outside the source stays transparent
@@ -124,6 +127,7 @@ inline bool Crop(const Image& src, int x, int y, int w, int h, Image& out) {
     }
     out = std::move(r); return true;
 }
+
 inline void Flip(const Image& src, bool horizontal, bool vertical, Image& out) {
     Image r; r.width = src.width; r.height = src.height; r.pixels.resize(src.pixels.size());
     for (int y = 0; y < src.height; ++y) for (int x = 0; x < src.width; ++x)
@@ -132,6 +136,7 @@ inline void Flip(const Image& src, bool horizontal, bool vertical, Image& out) {
 }
 
 // ------------------------------------------------------------------ rotate
+
 // Rotates by `radians` (positive = clockwise on screen) about the image centre. With `expand` the result is big enough to
 // hold the whole rotated picture; otherwise it keeps the source size and the corners are clipped. Empty corners are fully
 // transparent. A right angle is done exactly by moving pixels, with no resampling and so no softening.

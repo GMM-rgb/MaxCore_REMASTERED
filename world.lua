@@ -16,7 +16,6 @@ local wdx, wdy = GameWindow:GetDimensions()
 local half_vector = Vector3.new(2, 2, 2)
 local toolbar_padding = 10
 
--- Global inventory layout configuration.
 local InventoryLayout = {
     Padding = Vector2.new(toolbar_padding, toolbar_padding),
 
@@ -34,8 +33,8 @@ local InventoryLayout = {
 GameWindow:SetAliasingQuality("2d", GraphicService:GetMaxAliasingQuality())
 GameWindow:SetIcon("./resources/app_default.png", { scope = "window" })
 EngineCore.ColorPrint("INFO", renderer.description, "NAME:\t" .. renderer.name:upper())
-local CambriaFontData = StorageService:GetFile("./fonts/cambria_math.ttf"):Read()
-local CambiraFont = GameWindow:LoadFontData(CambriaFontData or utf8.char(0))
+local CambriaFontDataFile = StorageService:GetFile("./fonts/cambria.ttf")
+local CambiraFont = GameWindow:LoadFontData(assert(CambriaFontDataFile:Read()))
 
 local SceneLight = GameWindow:CreateLight(10, -10, 10, 0.45, 0.9)
 local MainCamera = GameWindow:CreateCamera(0, 0.75, -4, 90, 0.1, 100)
@@ -51,6 +50,11 @@ local BackpackIconId, BackpackWidth, BackpackHeight = GameWindow:LoadImage("E:/b
 
 assert(type(BackpackWidth) == "number", "image failed to load:" .. tostring(BackpackWidth))
 assert(type(BackpackHeight) == "number", "image height failed to load")
+
+local temp = GameWindow:CreateImage(128, 32)
+local text_id = GameWindow:RenderTextToImage(temp, "hello", 10)
+text_id = assert(GameWindow:RotateImage(assert(text_id), math.rad(45)))
+local image_text = GameWindow:CreateImageObject(text_id)
 
 local TestCube = GameWindow:CreateCube(2.5, 0.25, -2.5, 1)
 local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
@@ -88,6 +92,8 @@ ToolbarInterface = ToolbarInterface:ApplyStyle(ToolbarRound)
 ToolbarInterface["items"] = {} --- @type RectObject[]
 
 local InventoryButton = GameWindow:CreateRect(0, 0)
+InventoryButton = InventoryButton:ApplyStyle(ToolbarBorder)
+InventoryButton = InventoryButton:ApplyStyle(ToolbarRound)
 
 local ControlsText = GameWindow:CreateText("W A S D - MOVE, left / right - LOOK", nil, nil, 5)
 ControlsText:SetFont(CambiraFont)
