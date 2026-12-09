@@ -8,6 +8,8 @@ local InputService = EngineCore:LoadService("InputService")
 local <const> GameWindow = GraphicService:CreateWindow("my world", 1680, 1080, { renderer = "auto" })
 assert(GameWindow, "game window failed to be instanced, insufficent perms!")
 assert(RuntimeService:HasNative(), "native runtime scheduler is not available!")
+local HalfDimensions = Vector2.new(GraphicService:GetDisplayResolution()) / 1.5
+GameWindow:SetDimensions(math.ceil(HalfDimensions.x), math.floor(HalfDimensions.y)) -- adjust to the device on the fly.
 local ToolbarBorder = EngineCore.PseudoStylesClass.new("border", 150, 150, 150, 3)
 local ToolbarRound = EngineCore.PseudoStylesClass.new("corner", 8)
 local ShutdownEvent = EngineCore.Event.new("shutdown-program")
@@ -57,11 +59,7 @@ local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
 local ShapeBox = Vector3.new(TestCube:GetScale()) / 2
 local RandomVelocity = EngineCore.RandomClass.new(os.time())
 TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
-
-for i = 0, 5 do
-    TestCubeHull:ApplyImpulse(0.1, 0.2, 0)
-    TestCubeHull:ApplyTorque(RandomVelocity:NextInteger(0, 25), 10, 0)
-end
+TestCubeHull:SetOrientation(math.rad(45), 2, 2, 0)
 
 TestCube:SetFillMode("solid")
 
