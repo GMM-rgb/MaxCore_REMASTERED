@@ -7,7 +7,7 @@
 				{
 					"directoryIndex" : 0,
 					"id" : "Threads::Threads::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-Threads__Threads-db54ae6fe00c42f4efe2.json",
+					"jsonFile" : "target-Threads__Threads-Debug-db54ae6fe00c42f4efe2.json",
 					"name" : "Threads::Threads",
 					"projectIndex" : 0
 				}
@@ -20,7 +20,7 @@
 						0
 					],
 					"build" : ".",
-					"jsonFile" : "directory-.-f040eec181a89de70dbe.json",
+					"jsonFile" : "directory-.-Debug-f040eec181a89de70dbe.json",
 					"minimumCMakeVersion" : 
 					{
 						"string" : "3.15"
@@ -42,7 +42,7 @@
 					]
 				}
 			],
-			"name" : "",
+			"name" : "Debug",
 			"projects" : 
 			[
 				{
@@ -75,70 +75,70 @@
 				{
 					"directoryIndex" : 0,
 					"id" : "input_native::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-input_native-48dcf5cec6578177351e.json",
+					"jsonFile" : "target-input_native-Debug-2b6ada71703e58849ec8.json",
 					"name" : "input_native",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "lua_runner::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-lua_runner-c4587eaf258feb3bddc0.json",
+					"jsonFile" : "target-lua_runner-Debug-482c3a6cc3ffbf0d0540.json",
 					"name" : "lua_runner",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "lua_shared::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-lua_shared-dd33d15768fee1381bc6.json",
+					"jsonFile" : "target-lua_shared-Debug-76e979d892a0fee9f164.json",
 					"name" : "lua_shared",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "physics_management::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-physics_management-f86ad6f59936e3e79a3e.json",
+					"jsonFile" : "target-physics_management-Debug-5a8cea12ab1ec4295e7a.json",
 					"name" : "physics_management",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "platform_module::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-platform_module-24d954155b6c8a24b30b.json",
+					"jsonFile" : "target-platform_module-Debug-147f74453a63f417fb3a.json",
 					"name" : "platform_module",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "scheduler_native::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-scheduler_native-a8ed29fcb83c29a8f41f.json",
+					"jsonFile" : "target-scheduler_native-Debug-55b5b48203ccec7d1642.json",
 					"name" : "scheduler_native",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "sleep_native::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-sleep_native-398f240250abd7ffc901.json",
+					"jsonFile" : "target-sleep_native-Debug-ca6388f004391b584919.json",
 					"name" : "sleep_native",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "sound_service_backend::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-sound_service_backend-de2d8aa5e97ef54e91f0.json",
+					"jsonFile" : "target-sound_service_backend-Debug-bbc695d02b9353bd522c.json",
 					"name" : "sound_service_backend",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "storage_interface::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-storage_interface-d14972280236d94a9da3.json",
+					"jsonFile" : "target-storage_interface-Debug-ccfab7ab4f06a67f112d.json",
 					"name" : "storage_interface",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "window_management::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-window_management-b9e8f2c7856a87098c1c.json",
+					"jsonFile" : "target-window_management-Debug-64fe983147ce87416812.json",
 					"name" : "window_management",
 					"projectIndex" : 0
 				}

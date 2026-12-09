@@ -10,7 +10,9 @@
 #include <lua.hpp>
 #include <unordered_map>
 #include <cctype>
-#include <vector> // used directly by body_create_hull below, not just transitively via physics.hpp
+#include <vector>
+#include <array>
+#include <cmath> // used directly by body_create_hull below, not just transitively via physics.hpp
 
 #include "inline_headers/physics/physics.hpp"
 
@@ -418,6 +420,101 @@ static int body_set_rotation(lua_State* L) {
     return 0;
 }
 
+
+// Creates a body whose collision shape is chosen FROM THE MESH by the engine, so a script need not pick or build a hitbox: a sphere, a
+// box aligned to the mesh's own axes, the convex hull, or, for a clearly concave mesh, several convex pieces welded into one body.
+// Same arguments as body_create_hull (vertices table, faces table, then position, mass, static) plus an optional options table:
+//   { shape = "auto" | "hull" | "sphere" | "box", decompose = true|false }   -- "hull" forces the convex hull; decompose=false never splits
+// faces are 1-based vertex index lists as in MeshObject.Faces; polygons with more than three sides are fan-triangulated.
+// Returns bodyId, shapeName ("sphere"|"box"|"hull"|"compound"), note (why), then the ids of every part (a compound has several; the first
+// is the root and the others are welded to it). On failure returns nil, then the reason.
+static int body_create_auto(lua_State* L) {
+    int worldId = static_cast<int>(luaL_checkinteger(L, 1));
+    luaL_checktype(L, 2, LUA_TTABLE); luaL_checktype(L, 3, LUA_TTABLE);
+    float px = static_cast<float>(luaL_optnumber(L, 4, 0.0)), py = static_cast<float>(luaL_optnumber(L, 5, 0.0)), pz = static_cast<float>(luaL_optnumber(L, 6, 0.0));
+    float mass = static_cast<float>(luaL_optnumber(L, 7, 1.0));
+    bool isStatic = lua_toboolean(L, 8);
+    Physics::World* world = GetWorld(worldId);
+    if (!world) { lua_pushnil(L); lua_pushstring(L, "unknown physics world"); return 2; }
+
+    AutoFit::Options opt;
+    if (lua_istable(L, 9)) {
+        lua_getfield(L, 9, "shape");
+        if (lua_isstring(L, -1)) {
+            const char* sh = lua_tostring(L, -1);
+            if (EqualsIgnoreCase(sh, "hull"))        { opt.allowPrimitives = false; opt.allowDecompose = false; }
+            else if (EqualsIgnoreCase(sh, "sphere")) { opt.boxTolerance = -1.0f; opt.sphereTolerance = 1e9f; opt.allowDecompose = false; }
+            else if (EqualsIgnoreCase(sh, "box"))    { opt.sphereTolerance = -1.0f; opt.boxTolerance = 1e9f; opt.allowDecompose = false; }
+            else if (!EqualsIgnoreCase(sh, "auto"))  { lua_pop(L, 1); lua_pushnil(L); lua_pushstring(L, "unknown shape option (use 'auto', 'hull', 'sphere' or 'box')"); return 2; }
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, 9, "decompose"); if (lua_isboolean(L, -1) && !lua_toboolean(L, -1)) opt.allowDecompose = false; lua_pop(L, 1);
+    }
+
+    std::vector<Physics::Vec3> vertices; const int vertCount = (int)lua_rawlen(L, 2); vertices.reserve(vertCount);
+    for (int i = 1; i <= vertCount; ++i) {
+        lua_rawgeti(L, 2, i); float x = 0, y = 0, z = 0;
+        if (lua_istable(L, -1)) { lua_rawgeti(L, -1, 1); x = (float)lua_tonumber(L, -1); lua_pop(L, 1); lua_rawgeti(L, -1, 2); y = (float)lua_tonumber(L, -1); lua_pop(L, 1); lua_rawgeti(L, -1, 3); z = (float)lua_tonumber(L, -1); lua_pop(L, 1);
+            if (x == 0 && y == 0 && z == 0) { lua_getfield(L, -1, "x"); if (lua_isnumber(L, -1)) { x = (float)lua_tonumber(L, -1); lua_pop(L, 1); lua_getfield(L, -1, "y"); y = (float)lua_tonumber(L, -1); lua_pop(L, 1); lua_getfield(L, -1, "z"); z = (float)lua_tonumber(L, -1); lua_pop(L, 1); } else lua_pop(L, 1); } }
+        lua_pop(L, 1); vertices.push_back({ x, y, z });
+    }
+    std::vector<std::array<int, 3>> tris; const int faceCount = (int)lua_rawlen(L, 3);
+    for (int i = 1; i <= faceCount; ++i) {
+        lua_rawgeti(L, 3, i); const int n = (int)lua_rawlen(L, -1); std::vector<int> idx; idx.reserve(n);
+        for (int j = 1; j <= n; ++j) { lua_rawgeti(L, -1, j); idx.push_back((int)lua_tointeger(L, -1) - 1); lua_pop(L, 1); }
+        lua_pop(L, 1);
+        for (size_t k = 1; k + 1 < idx.size(); ++k) { const int a = idx[0], b = idx[k], c = idx[k + 1]; if (a < 0 || b < 0 || c < 0 || a >= vertCount || b >= vertCount || c >= vertCount) continue; tris.push_back({ a, b, c }); }
+    }
+
+    Physics::World::AutoBodyInfo info;
+    const int id = world->AddAutoBody(vertices, tris.empty() ? nullptr : &tris, { px, py, pz }, mass, isStatic, info, opt);
+    if (id < 0) { lua_pushnil(L); lua_pushstring(L, info.note.c_str()); return 2; }
+    lua_pushinteger(L, id); lua_pushstring(L, info.shape.c_str()); lua_pushstring(L, info.note.c_str());
+    for (int part : info.partIds) lua_pushinteger(L, part);
+    return 3 + (int)info.partIds.size();
+}
+
+// ---- Orientation as a quaternion --------------------------------------------------------------------------------------------------------
+// The body's rotation is held as a quaternion internally; the Euler get/set above stay for compatibility. Use these when you want to avoid
+// gimbal lock or to set an exact orientation. Order is (w, x, y, z), unit length (it is normalised on set).
+static int body_get_orientation(lua_State* L) {
+    int worldId = static_cast<int>(luaL_checkinteger(L, 1)); int bodyId = static_cast<int>(luaL_checkinteger(L, 2));
+    Physics::World* world = GetWorld(worldId); Physics::Body* body = world ? world->GetBody(bodyId) : nullptr;
+    if (!body) { lua_pushnil(L); lua_pushnil(L); lua_pushnil(L); lua_pushnil(L); return 4; }
+    lua_pushnumber(L, body->orientation.w); lua_pushnumber(L, body->orientation.x); lua_pushnumber(L, body->orientation.y); lua_pushnumber(L, body->orientation.z);
+    return 4;
+}
+static int body_set_orientation(lua_State* L) {
+    int worldId = static_cast<int>(luaL_checkinteger(L, 1)); int bodyId = static_cast<int>(luaL_checkinteger(L, 2));
+    float w = static_cast<float>(luaL_checknumber(L, 3)), x = static_cast<float>(luaL_checknumber(L, 4)), y = static_cast<float>(luaL_checknumber(L, 5)), z = static_cast<float>(luaL_checknumber(L, 6));
+    Physics::World* world = GetWorld(worldId); Physics::Body* body = world ? world->GetBody(bodyId) : nullptr;
+    if (!body) return 0;
+    if (!std::isfinite(w) || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) return luaL_error(L, "body_set_orientation: components must be finite numbers");
+    body->orientation = Physics::QuatNormalize({ w, x, y, z });                 // a zero quaternion becomes the identity rather than NaN
+    body->rotation = Physics::QuatToEuler(body->orientation);                  // keep the Euler view in step, since collision and drawing read it
+    return 0;
+}
+// Angular velocity is a vector in the WORLD frame whose direction is the axis of spin and whose length is radians per second. A convenience
+// for scripts that think in axis and angle: set the spin about `axis` (any length, normalised here) at `speed` rad/s.
+static int body_set_spin_axis(lua_State* L) {
+    int worldId = static_cast<int>(luaL_checkinteger(L, 1)); int bodyId = static_cast<int>(luaL_checkinteger(L, 2));
+    float ax = static_cast<float>(luaL_checknumber(L, 3)), ay = static_cast<float>(luaL_checknumber(L, 4)), az = static_cast<float>(luaL_checknumber(L, 5)), speed = static_cast<float>(luaL_checknumber(L, 6));
+    Physics::World* world = GetWorld(worldId); Physics::Body* body = world ? world->GetBody(bodyId) : nullptr;
+    if (!body) return 0;
+    const float len = std::sqrt(ax * ax + ay * ay + az * az);
+    if (!(len > 1e-9f)) { body->angularVelocity = { 0.0f, 0.0f, 0.0f }; return 0; }
+    body->angularVelocity = { ax / len * speed, ay / len * speed, az / len * speed };
+    return 0;
+}
+// The body's balance point in world space (where it actually pivots), which differs from get_position for a mesh whose origin is not its centre.
+static int body_get_center_of_mass(lua_State* L) {
+    int worldId = static_cast<int>(luaL_checkinteger(L, 1)); int bodyId = static_cast<int>(luaL_checkinteger(L, 2));
+    Physics::World* world = GetWorld(worldId); Physics::Body* body = world ? world->GetBody(bodyId) : nullptr;
+    if (!body) { lua_pushnil(L); lua_pushnil(L); lua_pushnil(L); return 3; }
+    const Physics::Vec3 c = body->CenterOfMass(); lua_pushnumber(L, c.x); lua_pushnumber(L, c.y); lua_pushnumber(L, c.z);
+    return 3;
+}
+
 static int body_get_rotation(lua_State* L) {
     int worldId = static_cast<int>(luaL_checkinteger(L, 1));
     int bodyId = static_cast<int>(luaL_checkinteger(L, 2));
@@ -607,19 +704,11 @@ static int body_weld_to(lua_State* L) {
     int parentId = static_cast<int>(luaL_checkinteger(L, 3));
 
     Physics::World* world = GetWorld(worldId);
-    if (!world || bodyId == parentId) return 0;
-    Physics::Body* body = world->GetBody(bodyId);
-    Physics::Body* parent = world->GetBody(parentId);
-    if (!body || !parent) return 0;
-
-    Physics::Vec3 worldDelta = Physics::Subtract(body->position, parent->position);
-    body->weldLocalOffset = Physics::RotateWorldToLocal(worldDelta, parent->rotation);
-    body->weldLocalRotationOffset = Physics::Subtract(body->rotation, parent->rotation);
-    body->weldParentId = parentId;
-    body->invMass = 0.0f;         // kinematic while welded -- same trick SetStatic(true) uses, see Body::weldParentId
-    body->velocity = {0.0f, 0.0f, 0.0f};
-    body->angularVelocity = {0.0f, 0.0f, 0.0f};
-    return 0;
+    if (!world) return 0;
+    // World::Weld captures the relative pose as a position in the parent's frame plus a relative QUATERNION (rotations compose by
+    // multiplying, never by adding Euler angles), and refuses a self-weld, an unknown body, or a loop. Returns whether it welded.
+    lua_pushboolean(L, world->Weld(bodyId, parentId) ? 1 : 0);
+    return 1;
 }
 
 // Releases a weld, restoring mass-derived invMass so forces/collisions
@@ -631,7 +720,10 @@ static int body_unweld(lua_State* L) {
     Physics::World* world = GetWorld(worldId);
     Physics::Body* body = world ? world->GetBody(bodyId) : nullptr;
     if (body && body->weldParentId >= 0) {
+        // While welded the child's velocity was kept equal to the parent's point velocity (v + w x r) every step, so releasing it simply
+        // keeps that: it leaves at the speed it was riding at, instead of stopping dead or jumping.
         body->weldParentId = -1;
+        body->weldGroup = 0;
         body->invMass = (body->mass > 0.0f) ? (1.0f / body->mass) : 0.0f;
     }
     return 0;
@@ -728,6 +820,7 @@ static int body_set_shape_sphere(lua_State* L) {
     if (body) {
         body->shape.type = Physics::ShapeType::Sphere;
         body->shape.radius = radius;
+        body->comLocal = {0.0f, 0.0f, 0.0f};   // a sphere is symmetric about its origin; drop any leftover hull balance-point offset
     }
     return 0;
 }
@@ -744,6 +837,7 @@ static int body_set_shape_box(lua_State* L) {
     if (body) {
         body->shape.type = Physics::ShapeType::Box;
         body->shape.halfExtents = {hx, hy, hz};
+        body->comLocal = {0.0f, 0.0f, 0.0f};   // a box is symmetric about its origin; a leftover hull offset would make it spin about a point that is no longer its balance point
     }
     return 0;
 }
@@ -859,6 +953,11 @@ extern "C" EXPORT_FN int luaopen_physics_management(lua_State* L) {
         {"body_apply_impulse", body_apply_impulse},
         {"body_set_rotation", body_set_rotation},
         {"body_get_rotation", body_get_rotation},
+        {"body_get_orientation", body_get_orientation},
+        {"body_set_orientation", body_set_orientation},
+        {"body_set_spin_axis", body_set_spin_axis},
+        {"body_get_center_of_mass", body_get_center_of_mass},
+        {"create_body_auto", body_create_auto},
         {"body_set_angular_velocity", body_set_angular_velocity},
         {"body_get_angular_velocity", body_get_angular_velocity},
         {"body_apply_torque", body_apply_torque},

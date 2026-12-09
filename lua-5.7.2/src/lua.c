@@ -24,7 +24,7 @@
 
 
 #if !defined(LUA_PROGNAME)
-#define LUA_PROGNAME		"lua"
+#define LUA_PROGNAME		"LuaX"
 #endif
 
 #if !defined(LUA_INIT_VAR)

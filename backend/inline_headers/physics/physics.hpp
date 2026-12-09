@@ -18,10 +18,19 @@
 #define PHYSICS_HPP
 
 #include "../graphics/renderer.hpp"
+#include "rigid_math.hpp"   // matrices, world-frame inertia, and Euler<->quaternion conversions that match RotateLocalToWorld
+#include "geometry.hpp"     // convex hull, mass properties, box/sphere fitting, convex decomposition
+#include "hull_build.hpp"   // true convex hull + merged faces + exact mass properties for any vertex cloud
+#include "manifold.hpp"     // contact patch (up to 4 points) for two convex polytopes
+#include "assembly.hpp"     // combined mass, balance point and inertia of welded parts
+#include "autofit.hpp"     // chooses a sphere, box, hull or set of convex pieces for a mesh without being told
+#include "contact_solver.hpp" // sequential-impulse solver: accumulated clamped impulses, warm start, split-impulse position correction
 
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <array>
+#include <string>
 #include <cstdint>
 #include <cmath>
 #include <algorithm>
@@ -77,6 +86,11 @@ struct HullData {
     std::vector<Vec3> vertices;   // as given, local-space
     std::vector<Vec3> faceNormals; // one per face, deduplicated, local-space unit vectors
     std::vector<Vec3> edgeDirs;    // one per unique edge direction, deduplicated (parallel/anti-parallel merged), local-space unit vectors
+    std::vector<std::vector<int>> faces;  // merged polygons (index into `vertices`), counter-clockwise from outside: what the contact manifold clips
+    Vec3 comOffset{0.0f, 0.0f, 0.0f};     // where the ORIGINAL mesh coordinates' balance point sat; vertices are stored relative to it
+    float volume = 0.0f;                   // exact convex volume (density 1)
+    float inertiaTensor[3][3] = {};        // exact, about the centre of mass, density 1, in local axes (not only the diagonal)
+    bool exact = false;                    // true when built by BuildFrom, so mass properties above are real and not the old AABB stand-in
     Vec3 aabbHalfExtents{0.5f, 0.5f, 0.5f}; // local-space AABB of `vertices` -- used only as a cheap volume/inertia stand-in, see ComputeVolume/ComputeInertia
 };
 
@@ -94,50 +108,52 @@ struct Shape {
     // correctly with no extra work). Call this once after construction;
     // it does the one-time face-normal/edge extraction and dedup work so
     // per-Step collision checks don't have to.
-    void SetHull(const std::vector<Vec3>& localVertices, const std::vector<std::vector<int>>& faces) {
+    // Builds a collision hull from a mesh.
+    //
+    // The vertices you pass are kept EXACTLY as given, in the mesh's own coordinates, so a visual bound to the body never shifts. What
+    // changes from before is that nothing is taken on faith any more:
+    //   * the true convex hull of the vertices is built (interior points, duplicates and a non-convex mesh all become the convex shell
+    //     that actually encloses them), instead of trusting the mesh to already be a convex solid,
+    //   * its faces are kept and merged into polygons (a cube face is one square), which is what the contact manifold clips,
+    //   * exact volume, centre of mass and inertia tensor come from the hull, replacing the bounding-box stand-in. The offset of the
+    //     centre of mass from the mesh origin is recorded in `comOffset`; Body::comLocal uses it so the body spins about its balance
+    //     point (see SetHullFrom on Body).
+    // `faces` (the mesh's own face list) is no longer needed to build the hull and is accepted only for compatibility. Returns false and
+    // leaves the shape unchanged if the vertices cannot form a solid (fewer than four, or all in one plane), with `why` explaining.
+    bool BuildHullFrom(const std::vector<Vec3>& localVertices, std::string* why = nullptr) {
+        std::vector<Geo::V3> pts; pts.reserve(localVertices.size()); for (const Vec3& v : localVertices) pts.push_back({ v.x, v.y, v.z });
+        HullBuild::Built built; std::string reason;
+        if (!HullBuild::Build(pts, built, reason)) { if (why) *why = reason; return false; }
         type = ShapeType::Hull;
-        hull.vertices = localVertices;
-        hull.faceNormals.clear();
-        hull.edgeDirs.clear();
-        if (localVertices.empty()) return;
-
-        Vec3 minV = localVertices[0], maxV = localVertices[0];
-        for (const Vec3& v : localVertices) {
-            minV.x = (std::min)(minV.x, v.x); maxV.x = (std::max)(maxV.x, v.x);
-            minV.y = (std::min)(minV.y, v.y); maxV.y = (std::max)(maxV.y, v.y);
-            minV.z = (std::min)(minV.z, v.z); maxV.z = (std::max)(maxV.z, v.z);
+        hull = HullData();
+        // vertices go back into the MESH's coordinates (the builder re-centred them on the balance point)
+        hull.vertices.reserve(built.vertices.size());
+        for (const Geo::V3& v : built.vertices) hull.vertices.push_back({ v.x + built.centerOfMass.x, v.y + built.centerOfMass.y, v.z + built.centerOfMass.z });
+        hull.faces = built.faces;
+        hull.comOffset = { built.centerOfMass.x, built.centerOfMass.y, built.centerOfMass.z };
+        hull.volume = built.volume;
+        for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) hull.inertiaTensor[i][j] = built.inertia[i][j];
+        hull.exact = true;
+        // axis-aligned half size, kept for the cheap bounds queries that still use it
+        Vec3 lo = hull.vertices[0], hi = hull.vertices[0];
+        for (const Vec3& v : hull.vertices) { lo = { (std::min)(lo.x, v.x), (std::min)(lo.y, v.y), (std::min)(lo.z, v.z) }; hi = { (std::max)(hi.x, v.x), (std::max)(hi.y, v.y), (std::max)(hi.z, v.z) }; }
+        hull.aabbHalfExtents = { (hi.x - lo.x) * 0.5f, (hi.y - lo.y) * 0.5f, (hi.z - lo.z) * 0.5f };
+        // SAT axes: every merged face's normal, and every distinct edge direction
+        auto addUnique = [](std::vector<Vec3>& list, Vec3 axis, bool mergeOpposites) {
+            const float len = std::sqrt(Dot(axis, axis)); if (len < 0.00001f) return; axis = { axis.x / len, axis.y / len, axis.z / len };
+            for (const Vec3& e : list) { const float d = Dot(e, axis); if (d > 0.9995f) return; if (mergeOpposites && d < -0.9995f) return; }
+            list.push_back(axis); };
+        for (const std::vector<int>& f : hull.faces) {
+            Vec3 n{ 0, 0, 0 }; for (size_t i = 0; i < f.size(); ++i) { const Vec3 a = hull.vertices[f[i]], b2 = hull.vertices[f[(i + 1) % f.size()]]; n.x += (a.y - b2.y) * (a.z + b2.z); n.y += (a.z - b2.z) * (a.x + b2.x); n.z += (a.x - b2.x) * (a.y + b2.y); }
+            addUnique(hull.faceNormals, n, false);
+            for (size_t i = 0; i < f.size(); ++i) addUnique(hull.edgeDirs, Subtract(hull.vertices[f[(i + 1) % f.size()]], hull.vertices[f[i]]), true);
         }
-        hull.aabbHalfExtents = { (maxV.x - minV.x) * 0.5f, (maxV.y - minV.y) * 0.5f, (maxV.z - minV.z) * 0.5f };
-
-        auto addUniqueAxis = [](std::vector<Vec3>& list, Vec3 axis, bool mergeOpposites) {
-            float len = std::sqrt(Dot(axis, axis));
-            if (len < 0.00001f) return; // degenerate face/edge -- skip
-            axis = { axis.x / len, axis.y / len, axis.z / len };
-            for (const Vec3& existing : list) {
-                float d = Dot(existing, axis);
-                if (d > 0.9995f) return; // already have this direction
-                if (mergeOpposites && d < -0.9995f) return; // already have the opposite (edges don't care which way they point)
-            }
-            list.push_back(axis);
-        };
-
-        for (const std::vector<int>& face : faces) {
-            if (face.size() < 3) continue;
-            // Face normal via cross of the first two edges -- correct as
-            // long as the first 3 vertices aren't collinear, which a
-            // valid face never is.
-            Vec3 v0 = localVertices[face[0]];
-            Vec3 v1 = localVertices[face[1]];
-            Vec3 v2 = localVertices[face[2]];
-            Vec3 normal = Cross(Subtract(v1, v0), Subtract(v2, v0));
-            addUniqueAxis(hull.faceNormals, normal, false);
-
-            for (size_t i = 0; i < face.size(); ++i) {
-                Vec3 pa = localVertices[face[i]];
-                Vec3 pb = localVertices[face[(i + 1) % face.size()]];
-                addUniqueAxis(hull.edgeDirs, Subtract(pb, pa), true);
-            }
-        }
+        return true;
+    }
+    // Compatibility entry point: the old signature. Builds the hull from the vertices alone; a failure leaves the shape as an empty
+    // hull, as before, rather than throwing.
+    void SetHull(const std::vector<Vec3>& localVertices, const std::vector<std::vector<int>>& /*faces*/) {
+        std::string why; if (!BuildHullFrom(localVertices, &why)) { type = ShapeType::Hull; hull = HullData(); hull.vertices = localVertices; }
     }
 };
 
@@ -147,6 +163,7 @@ inline float ComputeVolume(const Shape& shape) {
     if (shape.type == ShapeType::Sphere) {
         return (4.0f / 3.0f) * 3.14159265f * shape.radius * shape.radius * shape.radius;
     }
+    if (shape.type == ShapeType::Hull && shape.hull.exact) return shape.hull.volume;
     if (shape.type == ShapeType::Hull) {
         // Approximation: the hull's own local AABB volume, not its true
         // (generally smaller) convex volume -- exact convex-polyhedron
@@ -207,48 +224,22 @@ inline Quaternion QuatNormalize(const Quaternion& q) {
     return { q.w * inv, q.x * inv, q.y * inv, q.z * inv };
 }
 
-// Builds the quaternion matching this file's Euler convention exactly:
-// RotateLocalToWorld applies rotation as Rx*Ry*Rz (Z first, then Y, then
-// X), so this composes the three elementary quaternions in the same
-// order (qx * qy * qz) to match bit-for-bit.
+// Euler <-> quaternion, matching the ENGINE's rotation exactly: RotateLocalToWorld, the renderer's matrices and every script's
+// GameObject.Rotation all turn a local vector by Rx * Ry * Rz (Z first) in the renderer's row-vector convention, which is the
+// textbook X and Z rotations but a Y rotation of the OPPOSITE sense.
+//
+// These two used to build and read the quaternion with the textbook Y sign. They agreed with EACH OTHER (a round-trip test passed)
+// but not with RotateLocalToWorld, so Body::orientation (integrated every step) and Body::rotation (read by collision and
+// drawing) described different rotations whenever there was a Y component. A box tilted about X and then spun about world Y
+// wandered over the whole sphere instead of sweeping a cone. The implementations live in rigid_math.hpp, where they are tested
+// against RotateLocalToWorld directly (tests/physics/euler_test.cpp), and are used here unchanged.
 inline Quaternion QuatFromEuler(const Vec3& rotation) {
-    float hx = rotation.x * 0.5f, hy = rotation.y * 0.5f, hz = rotation.z * 0.5f;
-    Quaternion qx{ std::cos(hx), std::sin(hx), 0.0f, 0.0f };
-    Quaternion qy{ std::cos(hy), 0.0f, std::sin(hy), 0.0f };
-    Quaternion qz{ std::cos(hz), 0.0f, 0.0f, std::sin(hz) };
-    return QuatNormalize(QuatMultiply(QuatMultiply(qx, qy), qz));
+    const RigidMath::Quat q = RigidMath::FromEngineEuler({ rotation.x, rotation.y, rotation.z });
+    return { q.w, q.x, q.y, q.z };
 }
-
-// Inverse of QuatFromEuler -- extracts (x,y,z) Euler angles matching the
-// Rx*Ry*Rz convention above, including the y=+/-90 degree gimbal-lock
-// fallback (verified by round-trip simulation: <1e-6 matrix error
-// everywhere, including exactly at the gimbal-lock angle).
 inline Vec3 QuatToEuler(const Quaternion& q) {
-    float w = q.w, x = q.x, y = q.y, z = q.z;
-    // R[0][2] = sin(rotY) in this convention.
-    float r02 = 2.0f * (x * z + y * w);
-    float sy = (std::max)(-1.0f, (std::min)(1.0f, r02));
-    float rotY = std::asin(sy);
-    float cy = std::cos(rotY);
-
-    float rotX, rotZ;
-    if (std::fabs(cy) > 1e-6f) {
-        float r12 = 2.0f * (y * z - x * w);
-        float r22 = 1.0f - 2.0f * (x * x + y * y);
-        rotX = std::atan2(-r12, r22);
-
-        float r01 = 2.0f * (x * y - z * w);
-        float r00 = 1.0f - 2.0f * (y * y + z * z);
-        rotZ = std::atan2(-r01, r00);
-    } else {
-        // Gimbal lock: X and Z become the same rotation -- fold it all
-        // into rotX and leave rotZ at 0, using the surviving matrix terms.
-        rotZ = 0.0f;
-        float r10 = 2.0f * (x * y + z * w);
-        float r11 = 1.0f - 2.0f * (x * x + z * z);
-        rotX = (sy > 0.0f) ? std::atan2(r10, r11) : std::atan2(-r10, r11);
-    }
-    return { rotX, rotY, rotZ };
+    const RigidMath::V3 e = RigidMath::ToEngineEuler({ q.w, q.x, q.y, q.z });
+    return { e.x, e.y, e.z };
 }
 
 // Integrates orientation by dt using world-space angular velocity, via
@@ -324,9 +315,31 @@ struct Body {
     // get heavier or harder to spin because of what's welded to it.
     int weldParentId = -1;
     Vec3 weldLocalOffset{0.0f, 0.0f, 0.0f};         // this body's position relative to weldParentId, in the PARENT's local space, captured at weld time
-    Vec3 weldLocalRotationOffset{0.0f, 0.0f, 0.0f}; // this body's rotation minus the parent's, captured at weld time (Euler difference)
+    Vec3 weldLocalRotationOffset{0.0f, 0.0f, 0.0f}; // legacy: Euler difference at weld time. Kept so older code that wrote it still compiles; ApplyWelds uses weldLocalOrientation
+    // The child's orientation relative to the parent's, captured at weld time: conj(parent) * child. Rotations compose by multiplying,
+    // never by adding Euler angles, which is what the old offset did.
+    Quaternion weldLocalOrientation{1.0f, 0.0f, 0.0f, 0.0f};
+    // Every body in one weld chain (a parent, its welded children, and theirs) shares one id: the id of the chain's root. Recomputed by
+    // World::RefreshWeldGroups each Step. Bodies in the same group are one rigid assembly and never collide with each other. 0 = not welded.
+    int weldGroup = 0;
 
     Shape shape;
+
+    // Where the body's balance point sits relative to `position`, in the body's LOCAL axes. `position` is, and stays, the mesh origin
+    // (so a bound visual never shifts), but a free body rotates about its CENTRE OF MASS, not its origin. For a sphere or box that is
+    // the origin and this is zero. For a mesh whose origin is at its feet, a corner or a pivot it is not, and rotating about the origin
+    // instead made the balance point swing in circles through the air. See CenterOfMass() and SetCenterOfMass().
+    Vec3 comLocal{0.0f, 0.0f, 0.0f};
+    Vec3 CenterOfMass() const {
+        if (comLocal.x == 0.0f && comLocal.y == 0.0f && comLocal.z == 0.0f) return position;
+        const RigidMath::V3 r = RigidMath::Rotate({ orientation.w, orientation.x, orientation.y, orientation.z }, { comLocal.x, comLocal.y, comLocal.z });
+        return { position.x + r.x, position.y + r.y, position.z + r.z };
+    }
+    // Moves the body so its centre of mass is at `c`, keeping the current orientation.
+    void SetCenterOfMass(const Vec3& c) {
+        const RigidMath::V3 r = RigidMath::Rotate({ orientation.w, orientation.x, orientation.y, orientation.z }, { comLocal.x, comLocal.y, comLocal.z });
+        position = { c.x - r.x, c.y - r.y, c.z - r.z };
+    }
 
     // Physics groups: a body only collides with another if EACH considers
     // the other's `group` bit present in its own `collidesWith` mask. A
@@ -388,6 +401,13 @@ inline Vec3 ComputeInertia(const Shape& shape, float mass) {
         return {i, i, i};
     }
 
+    // A hull built by BuildHullFrom has an exact inertia tensor about its centre of mass (density 1): scale it to this mass. Only the
+    // diagonal is returned here, since the rest of this file works with principal-axis inertia; the products of inertia are small for
+    // the roughly box-like meshes this engine is used with, and are exposed on hull.inertiaTensor for anything that needs them.
+    if (shape.type == ShapeType::Hull && shape.hull.exact && shape.hull.volume > 1e-9f) {
+        const float k = mass / shape.hull.volume;
+        return { shape.hull.inertiaTensor[0][0] * k, shape.hull.inertiaTensor[1][1] * k, shape.hull.inertiaTensor[2][2] * k };
+    }
     // Hull: approximated as a solid box matching the hull's own local
     // AABB half-extents -- exact convex-polyhedron inertia needs the same
     // tetrahedron-decomposition integral ComputeVolume's exact version
@@ -432,6 +452,8 @@ inline bool ShouldCollide(const Body& a, const Body& b, int idA, int idB) {
     // dynamic side would get fought every Step by full-penetration
     // correction against its own now-immovable (invMass 0) welded part.
     if (a.weldParentId == idB || b.weldParentId == idA) return false;
+    // ...and the same holds for the whole chain: a grandchild welded through a parent is just as much part of the assembly as the parent.
+    if (a.weldGroup != 0 && a.weldGroup == b.weldGroup) return false;
     return (a.group & b.collidesWith) != 0 && (b.group & a.collidesWith) != 0;
 }
 
@@ -954,10 +976,110 @@ struct World {
         return false;
     }
 
+    // Rigidly attaches `childId` to `parentId`, capturing their CURRENT relative pose (position in the parent's frame, and orientation as
+    // conj(parent) * child). Returns false for an unknown body, a body welded to itself, or a weld that would form a loop (a parent that is
+    // itself welded, directly or through a chain, to the child), which would otherwise follow itself forever.
+    bool Weld(int childId, int parentId) {
+        if (childId == parentId) return false;
+        Body* child = GetBody(childId); Body* parent = GetBody(parentId); if (!child || !parent) return false;
+        for (int up = parentId, hops = 0; up >= 0 && hops < 1000; ++hops) { if (up == childId) return false; Body* u = GetBody(up); up = u ? u->weldParentId : -1; }
+        const RigidMath::Quat pq{ parent->orientation.w, parent->orientation.x, parent->orientation.y, parent->orientation.z };
+        const RigidMath::Quat cq{ child->orientation.w, child->orientation.x, child->orientation.y, child->orientation.z };
+        const RigidMath::V3 d{ child->position.x - parent->position.x, child->position.y - parent->position.y, child->position.z - parent->position.z };
+        const RigidMath::V3 local = RigidMath::Rotate(RigidMath::Conjugate(pq), d);
+        const RigidMath::Quat rel = RigidMath::Normalized(RigidMath::Mul(RigidMath::Conjugate(pq), cq));
+        child->weldLocalOffset = { local.x, local.y, local.z };
+        child->weldLocalOrientation = { rel.w, rel.x, rel.y, rel.z };
+        child->weldLocalRotationOffset = Subtract(child->rotation, parent->rotation);
+        child->weldParentId = parentId;
+        child->invMass = 0.0f;             // kinematic while welded -- same trick SetStatic(true) uses
+        child->velocity = { 0.0f, 0.0f, 0.0f };
+        child->angularVelocity = { 0.0f, 0.0f, 0.0f };
+        return true;
+    }
+
+    // Gives every body in a weld chain the id of the chain's root (the body at the top that is not itself welded to anything). A body that
+    // is neither welded nor has anything welded to it keeps group 0. Cheap (one pass up each chain), and run once per Step.
+    void RefreshWeldGroups() {
+        for (auto& pair : bodies) pair.second.weldGroup = 0;
+        for (auto& pair : bodies) {
+            if (pair.second.weldParentId < 0) continue;
+            int root = pair.first; for (int hops = 0; hops < 1000; ++hops) { const Body* r = GetBody(root); if (!r || r->weldParentId < 0) break; root = r->weldParentId; }
+            pair.second.weldGroup = root;
+            if (Body* r = GetBody(root)) r->weldGroup = root;
+        }
+    }
+
+    // What AddAutoBody made, for a script to inspect or log.
+    struct AutoBodyInfo { int rootId = -1; std::vector<int> partIds; std::string shape; std::string note; };
+
+    // Creates a body whose collision shape is chosen FROM THE MESH, so a script does not have to pick or build a hitbox: a sphere, an
+    // oriented box, the convex hull, or, for a mesh that is clearly concave, several convex pieces welded into one body (see AutoFit::Choose
+    // for how it decides, by measuring volumes). `triangles` is optional; without it a concave mesh is treated as its convex hull.
+    // `triangles` are 0-based vertex index triples. Returns the root body's id, or -1 with `info.note` saying why it failed.
+    // The mesh's own coordinates are kept: `position` is where the mesh's origin goes, so a bound visual never shifts, and every body spins
+    // about its true balance point (Body::comLocal).
+    int AddAutoBody(const std::vector<Vec3>& vertices, const std::vector<std::array<int, 3>>* triangles, Vec3 position, float mass, bool isStatic, AutoBodyInfo& info, const AutoFit::Options& opt = AutoFit::Options()) {
+        info = AutoBodyInfo();
+        std::vector<Geo::V3> pts; pts.reserve(vertices.size()); for (const Vec3& v : vertices) pts.push_back({ v.x, v.y, v.z });
+        std::vector<Geo::Tri> tris; if (triangles) { tris.reserve(triangles->size()); for (const auto& t : *triangles) tris.push_back({ t[0], t[1], t[2] }); }
+        const AutoFit::Result r = AutoFit::Choose(pts, tris.empty() ? nullptr : &tris, opt);
+        if (r.kind == AutoFit::Kind::Failed) { info.note = r.why; return -1; }
+        info.note = r.why;
+        auto finish = [&](Body& b, float m, bool st) { b.SetMass(m); b.SetStatic(st); };
+
+        if (r.kind == AutoFit::Kind::Sphere) {
+            Body b; b.shape.type = ShapeType::Sphere; b.shape.radius = r.sphereRadius;
+            // the sphere's centre is wherever the mesh's is; the body origin stays at the mesh origin, so the balance point is that offset
+            b.position = position; b.comLocal = { r.sphereCenter.x, r.sphereCenter.y, r.sphereCenter.z }; finish(b, mass, isStatic);
+            info.rootId = AddBody(b); info.partIds = { info.rootId }; info.shape = "sphere"; return info.rootId;
+        }
+        if (r.kind == AutoFit::Kind::Box) {
+            // An oriented box: a box collider aligned to the mesh's principal axes. The Body's own orientation is the object's, so the box is
+            // expressed as a hull of its eight corners (which the engine treats exactly like a box for contact) offset to the mesh origin.
+            std::vector<Vec3> corners; corners.reserve(8);
+            for (int i = 0; i < 8; ++i) { const float sx = (i & 1) ? 1.0f : -1.0f, sy = (i & 2) ? 1.0f : -1.0f, sz = (i & 4) ? 1.0f : -1.0f;
+                const Geo::V3 c = r.box.center + r.box.axis[0] * (sx * r.box.halfExtents.x) + r.box.axis[1] * (sy * r.box.halfExtents.y) + r.box.axis[2] * (sz * r.box.halfExtents.z); corners.push_back({ c.x, c.y, c.z }); }
+            Body b; if (!b.shape.BuildHullFrom(corners)) { info.note = "could not build the box collider"; return -1; }
+            b.position = position; finish(b, mass, isStatic); SyncCenterOfMass(b);
+            info.rootId = AddBody(b); info.partIds = { info.rootId }; info.shape = "box"; return info.rootId;
+        }
+        if (r.kind == AutoFit::Kind::Hull) {
+            Body b; std::vector<Vec3> hv; hv.reserve(r.hullPoints.size()); for (const Geo::V3& v : r.hullPoints) hv.push_back({ v.x, v.y, v.z });
+            std::string why; if (!b.shape.BuildHullFrom(hv, &why)) { info.note = why; return -1; }
+            b.position = position; finish(b, mass, isStatic);
+            info.rootId = AddBody(b); info.partIds = { info.rootId }; info.shape = "hull"; return info.rootId;
+        }
+        // Compound: one body per convex piece, all welded to the first. Mass is shared by volume so the assembly weighs `mass` in total.
+        std::vector<Body> parts; std::vector<float> vols; float totalVol = 0;
+        for (const auto& pv : r.pieces) {
+            Body b; std::vector<Vec3> hv; hv.reserve(pv.size()); for (const Geo::V3& v : pv) hv.push_back({ v.x, v.y, v.z });
+            if (!b.shape.BuildHullFrom(hv)) continue;
+            b.position = position; vols.push_back(b.shape.hull.volume); totalVol += b.shape.hull.volume; parts.push_back(b);
+        }
+        if (parts.empty()) { info.note = "no convex piece could be built"; return -1; }
+        for (size_t i = 0; i < parts.size(); ++i) { finish(parts[i], totalVol > 0 ? mass * vols[i] / totalVol : mass / (float)parts.size(), isStatic); info.partIds.push_back(AddBody(parts[i])); }
+        info.rootId = info.partIds[0];
+        for (size_t i = 1; i < info.partIds.size(); ++i) if (!isStatic) Weld(info.partIds[i], info.rootId);
+        info.shape = "compound"; return info.rootId;
+    }
+
     int AddBody(const Body& body) {
         int id = nextBodyId++;
         bodies[id] = body;
+        SyncCenterOfMass(bodies[id]);
         return id;
+    }
+
+    // A hull body spins about its balance point, which is wherever the hull says it is. This puts the hull's offset on the body, once,
+    // when the body joins the world. A box or sphere is symmetric about its origin, so it has none, and a body that already carries an
+    // offset (the caller set one) keeps it.
+    static void SyncCenterOfMass(Body& b) {
+        if (b.shape.type == ShapeType::Hull && b.shape.hull.exact) {
+            if (b.comLocal.x == 0.0f && b.comLocal.y == 0.0f && b.comLocal.z == 0.0f) b.comLocal = b.shape.hull.comOffset;
+        } else if (b.shape.type != ShapeType::Hull) {
+            b.comLocal = { 0.0f, 0.0f, 0.0f };
+        }
     }
 
     void RemoveBody(int id) {
@@ -989,6 +1111,7 @@ struct World {
     // substepping happens internally.
     void Step(float dt) {
         AutoAdjustQuality();
+        RefreshWeldGroups();
         QualityProfile profile = GetQualityProfile(quality);
         float subDt = dt / (float)profile.substeps;
 
@@ -997,9 +1120,12 @@ struct World {
 
         for (int s = 0; s < profile.substeps; ++s) {
             Integrate(subDt);
-            for (int iter = 0; iter < profile.iterations; ++iter) {
-                ResolveCollisions();
-            }
+            // Welded children follow their parent EVERY substep, before contacts are found, so a wheel is where the car actually is when its
+            // contact with the floor is computed. Moving them once per Step (as this used to) left them up to a whole Step behind their
+            // parent, so at high quality (many substeps) the contacts were found on stale geometry and the car bounced instead of settling.
+            ApplyWelds(subDt);
+            SolveContacts(subDt, profile.iterations);
+            ApplyWelds(subDt);          // the solver moved the roots (position correction); bring the children along
             for (auto& pair : bodies) {
                 pair.second.force = {0.0f, 0.0f, 0.0f};
                 pair.second.torque = {0.0f, 0.0f, 0.0f};
@@ -1044,19 +1170,23 @@ struct World {
             Body* parent = GetBody(child.weldParentId);
             if (!parent) { child.weldParentId = -1; continue; } // parent was destroyed -- release the weld instead of leaving it dangling
 
-            Vec3 worldOffset = RotateLocalToWorld(child.weldLocalOffset, parent->rotation);
-            Vec3 newPos = { parent->position.x + worldOffset.x, parent->position.y + worldOffset.y, parent->position.z + worldOffset.z };
-            Vec3 newRot = {
-                parent->rotation.x + child.weldLocalRotationOffset.x,
-                parent->rotation.y + child.weldLocalRotationOffset.y,
-                parent->rotation.z + child.weldLocalRotationOffset.z
-            };
+            // Pose: the parent's orientation times the stored relative rotation, and the offset turned by the parent's rotation. Done with
+            // quaternions and the rotation matrix, so any combination of parent turns (all three axes at once) keeps the child rigid.
+            const RigidMath::Quat pq{ parent->orientation.w, parent->orientation.x, parent->orientation.y, parent->orientation.z };
+            const RigidMath::V3 off = RigidMath::Rotate(pq, { child.weldLocalOffset.x, child.weldLocalOffset.y, child.weldLocalOffset.z });
+            const Vec3 newPos = { parent->position.x + off.x, parent->position.y + off.y, parent->position.z + off.z };
+            const RigidMath::Quat cq = RigidMath::Normalized(RigidMath::Mul(pq, { child.weldLocalOrientation.w, child.weldLocalOrientation.x, child.weldLocalOrientation.y, child.weldLocalOrientation.z }));
 
-            child.velocity = { (newPos.x - child.position.x) / dt, (newPos.y - child.position.y) / dt, (newPos.z - child.position.z) / dt };
-            child.angularVelocity = { (newRot.x - child.rotation.x) / dt, (newRot.y - child.rotation.y) / dt, (newRot.z - child.rotation.z) / dt };
+            // Velocity: a point rigidly attached to a moving, turning parent moves at v_parent + w_parent x r. Read from the parent's
+            // actual motion rather than differenced from positions and Euler angles, which reported a spin of hundreds of rad/s whenever
+            // an angle wrapped from +pi to -pi (measured: 374 rad/s from a parent turning at 1.5).
+            child.velocity = { parent->velocity.x + (parent->angularVelocity.y * off.z - parent->angularVelocity.z * off.y),
+                               parent->velocity.y + (parent->angularVelocity.z * off.x - parent->angularVelocity.x * off.z),
+                               parent->velocity.z + (parent->angularVelocity.x * off.y - parent->angularVelocity.y * off.x) };
+            child.angularVelocity = parent->angularVelocity;
             child.position = newPos;
-            child.rotation = newRot;
-            child.orientation = QuatFromEuler(newRot); // keep in sync -- see Body::orientation; matters if this child is later unwelded and resumes free integration
+            child.orientation = { cq.w, cq.x, cq.y, cq.z };
+            child.rotation = QuatToEuler(child.orientation);
         }
     }
 
@@ -1075,9 +1205,10 @@ struct World {
             b.velocity.y *= damp;
             b.velocity.z *= damp;
 
-            b.position.x += b.velocity.x * dt;
-            b.position.y += b.velocity.y * dt;
-            b.position.z += b.velocity.z * dt;
+            // Remember where the balance point is BEFORE the body turns; the body rotates about it, so after the turn the origin is
+            // recovered from it. For a body whose balance point is its origin this is exactly the old behaviour.
+            const Vec3 comBefore = b.CenterOfMass();
+            Vec3 comNow = { comBefore.x + b.velocity.x * dt, comBefore.y + b.velocity.y * dt, comBefore.z + b.velocity.z * dt };
 
             // Angular -- per-axis, using this body's own moment of inertia
             // (diagonal only, see ComputeInertia). This is what turns
@@ -1109,164 +1240,158 @@ struct World {
                 b.orientation = QuatIntegrate(b.orientation, b.angularVelocity, dt);
                 b.rotation = QuatToEuler(b.orientation);
             }
+            b.SetCenterOfMass(comNow);       // origin = balance point minus the (now rotated) offset
         }
     }
 
-    void ResolveCollisions() {
-        // Naive O(n^2) broad+narrow phase -- perfectly fine at the body
-        // counts a hobby engine like this deals with, and it's exactly
-        // what AutoAdjustQuality's thresholds are tuned against.
-        std::vector<int> ids;
-        ids.reserve(bodies.size());
+    // =====================================================================
+    // CONTACT RESOLUTION
+    // =====================================================================
+    // Per substep: find every touching pair ONCE, give each a contact patch (up to four points for a face contact), then run the
+    // sequential-impulse solver over those same contacts for `iterations` sweeps, then correct any remaining overlap by moving
+    // positions only. See contact_solver.hpp for why each part exists, and what the old per-contact "one impulse and move on" did wrong.
+
+    // A pair's solver impulses from the previous substep, kept so the next one starts from them (warm start) instead of from zero. A
+    // resting stack is then already almost solved when the step begins, which is what lets it settle and stay settled.
+    struct CachedPoint { float n = 0, t0 = 0, t1 = 0; Vec3 position; };
+    std::unordered_map<uint64_t, std::vector<CachedPoint>> _contactCache;
+
+    // The contact patch for one pair, as world-space points with a depth each. Sphere pairs have one point; box and hull pairs get a
+    // manifold clipped from the SAT axis; a pair the manifold cannot resolve falls back to the single SAT point.
+    static bool MakeManifold(const Body& a, const Body& b, const Contact& sat, std::vector<ContactSolver::Point>& pts) {
+        pts.clear();
+        const bool aRound = a.shape.type == ShapeType::Sphere, bRound = b.shape.type == ShapeType::Sphere;
+        if (!aRound && !bRound) {
+            Manifold::Poly pa, pb; PolyFromBody(a, pa); PolyFromBody(b, pb);
+            Manifold::Result r;
+            if (Manifold::Build(pa, pb, { sat.normal.x, sat.normal.y, sat.normal.z }, false, sat.penetration, r) && !r.points.empty()) {
+                for (const auto& p : r.points) { ContactSolver::Point q; q.position = p.position; q.depth = p.depth; pts.push_back(q); }
+                return true;
+            }
+        }
+        ContactSolver::Point q; q.position = { sat.point.x, sat.point.y, sat.point.z }; q.depth = sat.penetration; pts.push_back(q);
+        return true;
+    }
+    static void PolyFromBody(const Body& body, Manifold::Poly& out) {
+        const RigidMath::M3 R = RigidMath::ToMatrix({ body.orientation.w, body.orientation.x, body.orientation.y, body.orientation.z });
+        const RigidMath::V3 pos{ body.position.x, body.position.y, body.position.z };
+        out.vertices.clear(); out.faces.clear();
+        if (body.shape.type == ShapeType::Hull && !body.shape.hull.faces.empty()) {
+            for (const Vec3& v : body.shape.hull.vertices) out.vertices.push_back(pos + R * RigidMath::V3{ v.x, v.y, v.z });
+            out.faces = body.shape.hull.faces;
+        } else {
+            const Vec3 h = body.shape.type == ShapeType::Hull ? body.shape.hull.aabbHalfExtents : body.shape.halfExtents;
+            for (int i = 0; i < 8; ++i) out.vertices.push_back(pos + R * RigidMath::V3{ (i & 1) ? h.x : -h.x, (i & 2) ? h.y : -h.y, (i & 4) ? h.z : -h.z });
+            out.faces = { { 0, 4, 6, 2 }, { 1, 3, 7, 5 }, { 0, 1, 5, 4 }, { 2, 6, 7, 3 }, { 0, 2, 3, 1 }, { 4, 5, 7, 6 } };
+        }
+    }
+    // The solver's view of a body. A body that has others welded to it (directly or through a chain) is solved as ONE rigid assembly: its
+    // mass is the sum of all parts, it pivots about the assembly's combined balance point, and its inertia is the parts' tensors moved to
+    // that point (parallel-axis theorem, assembly.hpp). Without this a welded wheel's contact with the floor pushes nothing, and the car
+    // sinks until the chassis lands on the floor.
+    ContactSolver::Body ToSolverBody(int id, const Body& b) const {
+        ContactSolver::Body s;
+        s.restitution = b.restitution; s.friction = b.friction;
+        s.velocity = { b.velocity.x, b.velocity.y, b.velocity.z };
+        s.angularVelocity = { b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z };
+        const bool kinematic = b.isStatic || b.weldParentId >= 0;
+        if (kinematic) { const Vec3 c = b.CenterOfMass(); s.position = { c.x, c.y, c.z }; s.invMass = 0.0f; s.invInertiaWorld = RigidMath::Zero3(); return s; }
+        std::vector<Assembly::Part> parts; partsOf(id, parts);
+        if (parts.size() > 1) {
+            const Assembly::Total t = Assembly::Combine(parts);
+            if (t.mass > 0.0f) { s.position = t.com; s.invMass = 1.0f / t.mass; s.invInertiaWorld = b.rotationLocked ? RigidMath::Zero3() : t.invInertiaWorld; return s; }
+        }
+        // a lone body: its own balance point (the origin for a sphere or box, the hull's offset for a mesh), mass and inertia
+        const Vec3 c = b.CenterOfMass(); s.position = { c.x, c.y, c.z };
+        s.invMass = b.invMass;
+        const Vec3 inv = ComputeInverseInertia(b);
+        s.invInertiaWorld = (s.invMass > 0.0f) ? RigidMath::WorldInverseInertia({ b.orientation.w, b.orientation.x, b.orientation.y, b.orientation.z }, { inv.x, inv.y, inv.z }) : RigidMath::Zero3();
+        return s;
+    }
+    // This body and every body welded under it, as parts for Assembly::Combine. A welded part's own `invMass` is 0 (that is how it is made
+    // kinematic), so its mass comes from `mass`.
+    void partsOf(int rootId, std::vector<Assembly::Part>& out) const {
+        for (const auto& pair : bodies) {
+            const Body& q = pair.second; int top = pair.first; bool under = pair.first == rootId;
+            if (!under) { int cur = pair.first; for (int hops = 0; hops < 1000; ++hops) { auto it = bodies.find(cur); if (it == bodies.end() || it->second.weldParentId < 0) break; cur = it->second.weldParentId; if (cur == rootId) { under = true; break; } } }
+            (void)top; if (!under) continue;
+            if (q.isStatic || q.mass <= 0.0f) continue;
+            Assembly::Part part; part.mass = q.mass; const Vec3 c = q.CenterOfMass(); part.com = { c.x, c.y, c.z };
+            part.orientation = { q.orientation.w, q.orientation.x, q.orientation.y, q.orientation.z };
+            const Vec3 I = ComputeInertia(q.shape, q.mass); part.inertiaLocalDiag = RigidMath::Diagonal({ I.x, I.y, I.z });
+            out.push_back(part);
+        }
+    }
+    // The body whose motion a contact on `id` actually changes: itself, or the root of the weld chain it belongs to.
+    int SolveRoot(int id) const {
+        int cur = id; for (int hops = 0; hops < 1000; ++hops) { auto it = bodies.find(cur); if (it == bodies.end() || it->second.weldParentId < 0) break; cur = it->second.weldParentId; }
+        return cur;
+    }
+
+    void SolveContacts(float dt, int iterations) {
+        // 1. broad + narrow phase: which pairs touch, and where
+        std::vector<int> ids; ids.reserve(bodies.size());
         for (auto& pair : bodies) ids.push_back(pair.first);
+        std::sort(ids.begin(), ids.end());                       // a fixed order, so a simulation replays identically
+
+        std::vector<ContactSolver::Body> sb; std::vector<int> bodyId; std::unordered_map<int, int> index;
+        std::vector<ContactSolver::Contact> contacts; std::vector<uint64_t> contactKey;
+        auto slot = [&](int id) { auto it = index.find(id); if (it != index.end()) return it->second; const int k = (int)sb.size(); index[id] = k; sb.push_back(ToSolverBody(id, bodies[id])); bodyId.push_back(id); return k; };
 
         for (size_t i = 0; i < ids.size(); ++i) {
-            Body* a = GetBody(ids[i]);
-            if (!a || !a->isEnabled) continue;
+            Body* a = GetBody(ids[i]); if (!a || !a->isEnabled) continue;
             for (size_t j = i + 1; j < ids.size(); ++j) {
-                Body* b = GetBody(ids[j]);
-                if (!b || !b->isEnabled) continue;
+                Body* b = GetBody(ids[j]); if (!b || !b->isEnabled) continue;
                 if (!ShouldCollide(*a, *b, ids[i], ids[j])) continue;
-
-                Contact c;
-                if (!ComputeContact(*a, *b, c)) continue;
-
+                Contact sat; if (!ComputeContact(*a, *b, sat)) continue;
                 _touchedThisStep.insert(PairKey(ids[i], ids[j]));
-
-                ResolveContact(*a, *b, c);
+                // A welded part moves with its root, so a contact on it is a contact on the root. The point stays where it is in the world.
+                const int rootA = SolveRoot(ids[i]), rootB = SolveRoot(ids[j]);
+                if (rootA == rootB) continue;                                              // both are parts of one assembly: no force between them
+                const Body& ra = bodies[rootA]; const Body& rb = bodies[rootB];
+                if (ra.isStatic && rb.isStatic) continue;                                 // two immovable bodies: touching is recorded, nothing to solve
+                if (ra.invMass <= 0.0f && rb.invMass <= 0.0f && ra.weldParentId < 0 && rb.weldParentId < 0) continue;
+                ContactSolver::Contact c; c.a = slot(rootA); c.b = slot(rootB);
+                c.normal = { sat.normal.x, sat.normal.y, sat.normal.z };
+                c.friction = (std::min)(a->friction, b->friction); c.restitution = (std::min)(a->restitution, b->restitution);        // the parts that actually touch, not the roots
+                MakeManifold(*a, *b, sat, c.points);
+                // warm start: reuse last substep's impulses for points that are still near where they were
+                const uint64_t key = PairKey(ids[i], ids[j]); auto cached = _contactCache.find(key);        // keyed by the parts, so each wheel keeps its own warm start
+                if (cached != _contactCache.end()) for (auto& p : c.points) {
+                    float best = 0.04f * 0.04f; const CachedPoint* hit = nullptr;
+                    for (const CachedPoint& q : cached->second) { const float d2 = RigidMath::Len2(p.position - RigidMath::V3{ q.position.x, q.position.y, q.position.z }); if (d2 < best) { best = d2; hit = &q; } }
+                    if (hit) { p.normalImpulse = hit->n; p.tangentImpulse[0] = hit->t0; p.tangentImpulse[1] = hit->t1; } }
+                contacts.push_back(std::move(c)); contactKey.push_back(key);
             }
         }
-    }
+        if (contacts.empty()) { _contactCache.clear(); return; }
+        std::vector<Vec3> sbStart(sb.size()); for (size_t k = 0; k < sb.size(); ++k) sbStart[k] = { sb[k].position.x, sb[k].position.y, sb[k].position.z };
 
-    // How much a diagonal inverse-inertia tensor resists rotation from an
-    // impulse applied at offset `r` along direction `n` -- the rotational
-    // term in the classic impulse-with-rotation denominator:
-    //   dot( invInertia * (r x n), r x n... via one more cross with r ) -- see below.
-    static float AngularEffect(const Vec3& invInertia, const Vec3& r, const Vec3& n) {
-        Vec3 rxn = Cross(r, n);
-        Vec3 scaled = { rxn.x * invInertia.x, rxn.y * invInertia.y, rxn.z * invInertia.z }; // valid since invInertia is diagonal
-        Vec3 crossed = Cross(scaled, r);
-        return Dot(crossed, n);
-    }
+        // 2. solve: velocities first (warm start, then iterate), positions last. Positions never change a velocity.
+        ContactSolver::Tuning tune;
+        ContactSolver::Prepare(sb, contacts, dt, tune, true);
+        // Sweeps: three per configured iteration, but never fewer than eight. A single sweep over a multi-point contact applies a large
+        // impulse at one point before the others have balanced it, which momentarily returns too much energy (measured: +24% for a
+        // perfectly elastic two-point impact after one sweep, 0.00% after four). Eight is where every case measured here has converged.
+        const int sweeps = (std::max)(8, (std::max)(1, iterations) * 3);
+        for (int it = 0; it < sweeps; ++it) ContactSolver::SolveVelocity(sb, contacts);
+        ContactSolver::Finish(sb, contacts);          // an impact may not return more energy than it received (see ContactSolver::Finish)
+        for (int it = 0; it < (std::max)(1, iterations); ++it) ContactSolver::SolvePosition(sb, contacts, tune);
 
-    void ResolveContact(Body& a, Body& b, const Contact& c) {
-        float totalInvMass = a.invMass + b.invMass;
-        if (totalInvMass <= 0.0f) return; // both static/anchored -- nothing to do
-
-        // Positional correction: push the two bodies apart along the
-        // contact normal, split by relative (inverse) mass. Purely
-        // linear -- penetration doesn't need a rotational fix.
-        float corrA = c.penetration * (a.invMass / totalInvMass);
-        float corrB = c.penetration * (b.invMass / totalInvMass);
-        a.position.x -= c.normal.x * corrA;
-        a.position.y -= c.normal.y * corrA;
-        a.position.z -= c.normal.z * corrA;
-        b.position.x += c.normal.x * corrB;
-        b.position.y += c.normal.y * corrB;
-        b.position.z += c.normal.z * corrB;
-
-        Vec3 invInertiaA = ComputeInverseInertia(a);
-        Vec3 invInertiaB = ComputeInverseInertia(b);
-        Vec3 rA = Subtract(c.point, a.position); // contact point relative to A's center
-        Vec3 rB = Subtract(c.point, b.position); // contact point relative to B's center
-
-        // Velocity AT the contact point, i.e. linear velocity plus each
-        // body's own spin (v_point = v + omega x r) -- this is what makes
-        // a spinning body's surface speed matter to friction, and
-        // therefore what lets a rolling ball touch down "correctly"
-        // instead of always behaving like a frictionless point mass.
-        Vec3 velA = {
-            a.velocity.x + (a.angularVelocity.y * rA.z - a.angularVelocity.z * rA.y),
-            a.velocity.y + (a.angularVelocity.z * rA.x - a.angularVelocity.x * rA.z),
-            a.velocity.z + (a.angularVelocity.x * rA.y - a.angularVelocity.y * rA.x)
-        };
-        Vec3 velB = {
-            b.velocity.x + (b.angularVelocity.y * rB.z - b.angularVelocity.z * rB.y),
-            b.velocity.y + (b.angularVelocity.z * rB.x - b.angularVelocity.x * rB.z),
-            b.velocity.z + (b.angularVelocity.x * rB.y - b.angularVelocity.y * rB.x)
-        };
-        Vec3 relVel = Subtract(velB, velA);
-
-        float velAlongNormal = Dot(relVel, c.normal);
-        if (velAlongNormal > 0.0f) return; // already separating, nothing to resolve
-
-        float restitution = (std::min)(a.restitution, b.restitution);
-        float normalDenom = totalInvMass + AngularEffect(invInertiaA, rA, c.normal) + AngularEffect(invInertiaB, rB, c.normal);
-        if (normalDenom <= 0.0001f) normalDenom = (totalInvMass > 0.0001f) ? totalInvMass : 1.0f;
-
-        float impulseMag = -(1.0f + restitution) * velAlongNormal / normalDenom;
-        Vec3 impulse = { c.normal.x * impulseMag, c.normal.y * impulseMag, c.normal.z * impulseMag };
-
-        // Linear response to the normal impulse.
-        a.velocity.x -= impulse.x * a.invMass;
-        a.velocity.y -= impulse.y * a.invMass;
-        a.velocity.z -= impulse.z * a.invMass;
-        b.velocity.x += impulse.x * b.invMass;
-        b.velocity.y += impulse.y * b.invMass;
-        b.velocity.z += impulse.z * b.invMass;
-
-        // Angular response to the normal impulse (torque = r x J) -- zero
-        // for a sphere hitting dead-on through its center, but real for
-        // any off-center contact (e.g. hitting the corner of a box).
-        Vec3 negImpulse = { -impulse.x, -impulse.y, -impulse.z };
-        Vec3 torqueA = Cross(rA, negImpulse);
-        Vec3 torqueB = Cross(rB, impulse);
-        a.angularVelocity.x += torqueA.x * invInertiaA.x;
-        a.angularVelocity.y += torqueA.y * invInertiaA.y;
-        a.angularVelocity.z += torqueA.z * invInertiaA.z;
-        b.angularVelocity.x += torqueB.x * invInertiaB.x;
-        b.angularVelocity.y += torqueB.y * invInertiaB.y;
-        b.angularVelocity.z += torqueB.z * invInertiaB.z;
-
-        // Friction: tangential to the normal, computed from the SAME
-        // contact-point relative velocity (so an object's own spin feeds
-        // back into it) -- this is the actual mechanism that makes a
-        // sliding/pushed sphere start rolling, and a spinning one that
-        // touches down grip and start moving.
-        float friction = (std::min)(a.friction, b.friction);
-        if (friction > 0.0f) {
-            Vec3 tangentVel = {
-                relVel.x - c.normal.x * velAlongNormal,
-                relVel.y - c.normal.y * velAlongNormal,
-                relVel.z - c.normal.z * velAlongNormal
-            };
-            float tangentSpeed = std::sqrt(Dot(tangentVel, tangentVel));
-            if (tangentSpeed > 0.0001f) {
-                Vec3 tangent = { tangentVel.x / tangentSpeed, tangentVel.y / tangentSpeed, tangentVel.z / tangentSpeed };
-
-                float frictionDenom = totalInvMass + AngularEffect(invInertiaA, rA, tangent) + AngularEffect(invInertiaB, rB, tangent);
-                if (frictionDenom <= 0.0001f) frictionDenom = (totalInvMass > 0.0001f) ? totalInvMass : 1.0f;
-
-                float frictionImpulseMag = -Dot(relVel, tangent) * friction / frictionDenom;
-
-                // Coulomb clamp: friction can't exceed friction * normal impulse, or it could reverse/overshoot velocity unrealistically.
-                float maxFriction = std::fabs(impulseMag) * friction;
-                if (frictionImpulseMag > maxFriction) frictionImpulseMag = maxFriction;
-                if (frictionImpulseMag < -maxFriction) frictionImpulseMag = -maxFriction;
-
-                Vec3 frictionImpulse = { tangent.x * frictionImpulseMag, tangent.y * frictionImpulseMag, tangent.z * frictionImpulseMag };
-
-                a.velocity.x -= frictionImpulse.x * a.invMass;
-                a.velocity.y -= frictionImpulse.y * a.invMass;
-                a.velocity.z -= frictionImpulse.z * a.invMass;
-                b.velocity.x += frictionImpulse.x * b.invMass;
-                b.velocity.y += frictionImpulse.y * b.invMass;
-                b.velocity.z += frictionImpulse.z * b.invMass;
-
-                // Torque from friction -- THIS is what makes a pushed
-                // sphere start to roll, and a dropped-with-spin object
-                // "catch" against the surface instead of sliding forever.
-                Vec3 negFrictionImpulse = { -frictionImpulse.x, -frictionImpulse.y, -frictionImpulse.z };
-                Vec3 frictionTorqueA = Cross(rA, negFrictionImpulse);
-                Vec3 frictionTorqueB = Cross(rB, frictionImpulse);
-                a.angularVelocity.x += frictionTorqueA.x * invInertiaA.x;
-                a.angularVelocity.y += frictionTorqueA.y * invInertiaA.y;
-                a.angularVelocity.z += frictionTorqueA.z * invInertiaA.z;
-                b.angularVelocity.x += frictionTorqueB.x * invInertiaB.x;
-                b.angularVelocity.y += frictionTorqueB.y * invInertiaB.y;
-                b.angularVelocity.z += frictionTorqueB.z * invInertiaB.z;
-            }
+        // 3. write back, and remember each point's impulses for the next substep
+        for (size_t k = 0; k < sb.size(); ++k) {
+            Body& body = bodies[bodyId[k]]; if (body.isStatic || body.weldParentId >= 0) continue;
+            body.velocity = { sb[k].velocity.x, sb[k].velocity.y, sb[k].velocity.z };
+            body.angularVelocity = { sb[k].angularVelocity.x, sb[k].angularVelocity.y, sb[k].angularVelocity.z };
+            // The solver moved the balance point of what it solved: the body's own for a lone body, the combined point for an assembly.
+            // Move the body by that CHANGE. (Placing the body's own centre at the solver's position is only right for a lone body; for an
+            // assembly the two points differ by the offset between the root and the combined balance point, and doing it that way pushed the
+            // whole car down by that offset every substep, which held a welded car permanently 74 mm into the floor.)
+            const Vec3 was = sbStart[k];
+            body.position = { body.position.x + (sb[k].position.x - was.x), body.position.y + (sb[k].position.y - was.y), body.position.z + (sb[k].position.z - was.z) };
         }
+        _contactCache.clear();
+        for (size_t k = 0; k < contacts.size(); ++k) { auto& v = _contactCache[contactKey[k]]; for (const auto& p : contacts[k].points) { CachedPoint q; q.n = p.normalImpulse; q.t0 = p.tangentImpulse[0]; q.t1 = p.tangentImpulse[1]; q.position = { p.position.x, p.position.y, p.position.z }; v.push_back(q); } }
     }
 };
 

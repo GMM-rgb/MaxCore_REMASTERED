@@ -89,7 +89,7 @@ local InstanceType = require("instance_type")
 local PlatformModule = require("utils.platform")
 
 local framework_package = {
-    VERSION = "1.6.0-REMASTERED",
+    VERSION = "1.7.8-REMASTERED",
 
     ---@generic T
     ---@param t T[]
