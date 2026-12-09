@@ -17,8 +17,6 @@ local wdx, wdy = GameWindow:GetDimensions()
 local half_vector = Vector3.new(2, 2, 2)
 local toolbar_padding = 10
 
-SoundService:LoadSound("https://music.youtube.com/watch?v=uvBkkJ1oEnM&si=zgFEERM7O1oppmBW&drli=1")
-
 local InventoryLayout = {
     Padding = Vector2.new(toolbar_padding, toolbar_padding),
 
@@ -49,24 +47,22 @@ GameWindow:SetActiveLight(SceneLight)
 GameWindow:SetActiveCamera(MainCamera)
 
 local Terrain = GameWindow:CreateMesh()
-local BackpackIconId, BackpackWidth, BackpackHeight = GameWindow:LoadImage("E:/backpack-icon.png")
+local BackpackIconId, BackpackWidth, BackpackHeight = GameWindow:LoadImage("./resources/backpack-icon.png")
 
 assert(type(BackpackWidth) == "number", "image failed to load:" .. tostring(BackpackWidth))
 assert(type(BackpackHeight) == "number", "image height failed to load")
 
--- local temp = GameWindow:CreateImage(128, 32)
--- local text_id = GameWindow:RenderTextToImage(temp, "hello", 10)
--- text_id = assert(GameWindow:RotateImage(assert(text_id), math.rad(45)))
--- local image_text = GameWindow:CreateImageObject(text_id)
-
 local TestCube = GameWindow:CreateCube(2.5, 2, -2.5, 1)
 local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
 local ShapeBox = Vector3.new(TestCube:GetScale()) / half_vector - 0.25
+local RandomVelocity = EngineCore.RandomClass.new(os.time())
 
 TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
-TestCubeHull:SetRotationLocked(false)
+TestCubeHull:ApplyTorque(RandomVelocity:NextInteger(0, 25), 0, 0)
 TestCube:SetScale(0.5, 0.5, 0.5)
 TestCube:SetFillMode("solid")
+
+EngineCore.ColorPrint("DEBUG", TestCubeHull:GetOrientation())
 
 Terrain:SetVertices({
     { 0, 0,  0 }, -- Vertex 1

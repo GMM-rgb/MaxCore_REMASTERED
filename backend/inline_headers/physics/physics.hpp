@@ -936,9 +936,6 @@ inline bool ComputeContact(const Body& a, const Body& b, Contact& out) {
     return true;
 }
 
-// =========================================================================
-// WORLD
-// =========================================================================
 struct World {
     std::unordered_map<int, Body> bodies;
     int nextBodyId = 1;

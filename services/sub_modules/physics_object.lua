@@ -44,6 +44,8 @@ end
 ---@field create_body fun(worldId: integer, shapeType: PhysicsShapeType, shapeA: number, shapeB: number, shapeC: number, px: number, py: number, pz: number, mass: number, isStatic: boolean): integer?
 ---@field create_body_hull fun(worldId: integer, vertices: Vertex3[], faces: MeshFace[], px: number, py: number, pz: number, mass: number, isStatic: boolean): integer?
 ---@field destroy_body fun(worldId: integer, bodyId: integer): nil
+---@field body_get_orientation fun(worldId: integer, bodyId: integer): number, number, number
+---@field body_set_orientation fun(worldId: integer, bodyId: integer, w: number, x: number, y: number, z: number): nil
 ---@field body_set_position fun(worldId: integer, bodyId: integer, x: number, y: number, z: number): nil
 ---@field body_get_position fun(worldId: integer, bodyId: integer): number, number, number
 ---@field body_set_velocity fun(worldId: integer, bodyId: integer, x: number, y: number, z: number): nil
@@ -542,6 +544,22 @@ function PhysicsBody:Destroy()
     if physics_ok and type(physics_interface) ~= "string" then
         physics_interface.destroy_body(self._worldId, self._id)
     end
+end
+
+---@return Vector3
+function PhysicsBody:GetOrientation()
+    local orientation = Vector3.new(physics_interface.body_get_orientation(self._worldId, self._id))
+    assert(orientation ~= nil, "failed to create orientation vector value")
+    return orientation
+end
+
+---@param w number
+---@param x number
+---@param y number
+---@param z number
+function PhysicsBody:SetOrientation(w, x, y, z)
+    for _, param in next, { w, x, y, z } do assert(type(param) == "number") end
+    physics_interface.body_set_orientation(self._worldId, self._id, w, x, y, z)
 end
 
 -- =========================================================================

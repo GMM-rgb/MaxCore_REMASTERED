@@ -8,6 +8,7 @@
 // mirroring how physics.hpp sits next to renderer.hpp: same pairing
 // pattern, one step over.
 #include <lua.hpp>
+#include <lvector.h>
 #include <unordered_map>
 #include <cctype>
 #include <vector>
@@ -480,7 +481,7 @@ static int body_create_auto(lua_State* L) {
 static int body_get_orientation(lua_State* L) {
     int worldId = static_cast<int>(luaL_checkinteger(L, 1)); int bodyId = static_cast<int>(luaL_checkinteger(L, 2));
     Physics::World* world = GetWorld(worldId); Physics::Body* body = world ? world->GetBody(bodyId) : nullptr;
-    if (!body) { lua_pushnil(L); lua_pushnil(L); lua_pushnil(L); lua_pushnil(L); return 4; }
+    if (!body) { lua_pushnil(L); lua_pushnil(L); lua_pushnil(L); lua_pushnil(L); return 4; } // fallback
     lua_pushnumber(L, body->orientation.w); lua_pushnumber(L, body->orientation.x); lua_pushnumber(L, body->orientation.y); lua_pushnumber(L, body->orientation.z);
     return 4;
 }
