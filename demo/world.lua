@@ -58,7 +58,11 @@ local ShapeBox = Vector3.new(TestCube:GetScale()) / half_vector - 0.25
 local RandomVelocity = EngineCore.RandomClass.new(os.time())
 
 TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
-TestCubeHull:ApplyTorque(RandomVelocity:NextInteger(0, 25), 0, 0)
+
+for i = 0, 5 do
+    TestCubeHull:ApplyTorque(RandomVelocity:NextInteger(0, 25), 0, 0)
+end
+
 TestCube:SetScale(0.5, 0.5, 0.5)
 TestCube:SetFillMode("solid")
 
