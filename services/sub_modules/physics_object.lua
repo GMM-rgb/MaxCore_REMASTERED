@@ -19,6 +19,7 @@ local function NewCollidedEvent()
 end
 
 ---@alias PhysicsShapeType
+---| '"auto"'
 ---| '"sphere"'
 ---| '"box"'
 ---| '"hull"' # Arbitrary convex mesh -- see PhysicsWorld:CreateHullBody, not CreateBody (which only takes sphere/box, both fixed-size-params shapes)
@@ -28,6 +29,8 @@ end
 ---| 1 # Medium (default)
 ---| 2 # High
 ---| 3 # Ultra -- most substeps/iterations, most accurate
+
+---@alias AutoPhysicsConfiguration { ["shape"]: PhysicsShapeType, ["decompose"]: boolean }
 
 ---@class PhysicsInterface
 ---@field create_world fun(gx: number?, gy: number?, gz: number?): integer
@@ -41,6 +44,7 @@ end
 ---@field world_get_quality fun(worldId: integer): PhysicsQualityLevel, boolean isManual
 ---@field world_set_quality_thresholds fun(worldId: integer, low: integer, medium: integer, high: integer): nil
 ---@field world_get_body_count fun(worldId: integer): integer
+---@field create_body_auto fun(worldId: integer, options: AutoPhysicsConfiguration, faces: number[][], px: number?, py: number?, pz: number?): id: integer, what: string, note: string
 ---@field create_body fun(worldId: integer, shapeType: PhysicsShapeType, shapeA: number, shapeB: number, shapeC: number, px: number, py: number, pz: number, mass: number, isStatic: boolean): integer?
 ---@field create_body_hull fun(worldId: integer, vertices: Vertex3[], faces: MeshFace[], px: number, py: number, pz: number, mass: number, isStatic: boolean): integer?
 ---@field destroy_body fun(worldId: integer, bodyId: integer): nil

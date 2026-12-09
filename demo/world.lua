@@ -11,7 +11,8 @@ assert(RuntimeService:HasNative(), "native runtime scheduler is not available!")
 local ToolbarBorder = EngineCore.PseudoStylesClass.new("border", 150, 150, 150, 3)
 local ToolbarRound = EngineCore.PseudoStylesClass.new("corner", 8)
 local ShutdownEvent = EngineCore.Event.new("shutdown-program")
-local GamePhysicsWorld = GameWindow:CreatePhysicsWorld()
+local GamePhysicsWorld = assert(GameWindow:CreatePhysicsWorld())
+local EffectivePhysics = GamePhysicsWorld:SetQuality(3)
 local renderer = GameWindow:GetRenderer() or {}
 local wdx, wdy = GameWindow:GetDimensions()
 local toolbar_padding = 10
@@ -58,6 +59,7 @@ local RandomVelocity = EngineCore.RandomClass.new(os.time())
 TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
 
 for i = 0, 5 do
+    TestCubeHull:ApplyImpulse(0.1, 0.2, 0)
     TestCubeHull:ApplyTorque(RandomVelocity:NextInteger(0, 25), 10, 0)
 end
 
@@ -76,6 +78,7 @@ Terrain:SetFaces({
 })
 
 local TerrainHull = assert(GameWindow:BindPhysics(Terrain))
+
 
 -- Configure terrain collision.
 TerrainHull:SetShapeBox(5, 0.01, 5)

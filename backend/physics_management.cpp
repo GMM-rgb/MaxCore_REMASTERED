@@ -16,6 +16,7 @@
 #include <cmath> // used directly by body_create_hull below, not just transitively via physics.hpp
 
 #include "inline_headers/physics/physics.hpp"
+#include "lvector.h"
 
 #if defined(_WIN32) || defined(_WIN64)
     #define EXPORT_FN __declspec(dllexport)

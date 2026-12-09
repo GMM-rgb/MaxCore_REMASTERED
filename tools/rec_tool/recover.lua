@@ -44,7 +44,7 @@ input:BindAction("trigger-super", "up", ActivateInput)
 input:BindAction("trigger-alt", "space", ActivateInput)
 
 runtime.Stepped:Connect(function(dt, wait, join)
-    input:SimulateKey("super", true); dt = wait()
+    -- input:SimulateKey("super", true); dt = wait()
 end, { priority = 0, safe = true, whenRunning = "replace", yieldable = true })
 
 ---@param dt number
