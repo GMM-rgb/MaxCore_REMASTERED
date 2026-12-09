@@ -14,7 +14,6 @@ local ShutdownEvent = EngineCore.Event.new("shutdown-program")
 local GamePhysicsWorld = GameWindow:CreatePhysicsWorld()
 local renderer = GameWindow:GetRenderer() or {}
 local wdx, wdy = GameWindow:GetDimensions()
-local half_vector = Vector3.new(2, 2, 2)
 local toolbar_padding = 10
 
 local InventoryLayout = {
@@ -38,7 +37,7 @@ local CambriaFontDataFile = StorageService:GetFile("../fonts/cambria.ttf")
 local CambiraFont = GameWindow:LoadFontData(assert(CambriaFontDataFile:Read()))
 
 local SceneLight = GameWindow:CreateLight(10, -10, 10, 0.45, 0.9)
-local MainCamera = GameWindow:CreateCamera(0, 0.75, -4, 90, 0.1, 100)
+local MainCamera = GameWindow:CreateCamera(2.5 / 2, 0.75, -4, 90, 0.1, 100)
 
 assert(SceneLight, "game light isn't available!")
 assert(MainCamera, "main camera wasn't created correctly!")
@@ -52,21 +51,17 @@ local BackpackIconId, BackpackWidth, BackpackHeight = GameWindow:LoadImage("./re
 assert(type(BackpackWidth) == "number", "image failed to load:" .. tostring(BackpackWidth))
 assert(type(BackpackHeight) == "number", "image height failed to load")
 
-local TestCube = GameWindow:CreateCube(2.5, 2, -2.5, 1)
+local TestCube = GameWindow:CreateCube(2.5, 2, -2.5, 0.5)
 local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
-local ShapeBox = Vector3.new(TestCube:GetScale()) / half_vector - 0.25
+local ShapeBox = Vector3.new(TestCube:GetScale()) / 2
 local RandomVelocity = EngineCore.RandomClass.new(os.time())
-
 TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
 
 for i = 0, 5 do
-    TestCubeHull:ApplyTorque(RandomVelocity:NextInteger(0, 25), 0, 0)
+    TestCubeHull:ApplyTorque(RandomVelocity:NextInteger(0, 25), 10, 0)
 end
 
-TestCube:SetScale(0.5, 0.5, 0.5)
 TestCube:SetFillMode("solid")
-
-EngineCore.ColorPrint("DEBUG", TestCubeHull:GetOrientation())
 
 Terrain:SetVertices({
     { 0, 0,  0 }, -- Vertex 1
@@ -222,6 +217,7 @@ RuntimeService.Stepped:Connect(function(dt)
     end
 
     GameWindow:StepPhysics(dt)
+    EngineCore.ColorPrint("DEBUG", TestCubeHull:GetOrientation())
     InputService:SetGlobalInput(GameWindow:IsFocused())
     local currentRotation = Vector3.new(MainCamera:GetRotation())
     local rotationChange = Vector3.new(0, 0, 0)
