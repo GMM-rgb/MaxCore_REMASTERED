@@ -1,4 +1,3 @@
-
 ---@alias ChildrenEventDictionary { ["event"]: Event, ["connection"]: EventConnection }
 local GraphicService = EngineCore:LoadService("WindowService")
 local RuntimeService = EngineCore:LoadService("RunnerService")
@@ -8,8 +7,8 @@ local InputService = EngineCore:LoadService("InputService")
 local <const> GameWindow = GraphicService:CreateWindow("my world", 1680, 1080, { renderer = "auto" })
 assert(GameWindow, "game window failed to be instanced, insufficent perms!")
 assert(RuntimeService:HasNative(), "native runtime scheduler is not available!")
-local HalfDimensions = Vector2.new(GraphicService:GetDisplayResolution()) / 1.5
-GameWindow:SetDimensions(math.ceil(HalfDimensions.x), math.floor(HalfDimensions.y)) -- adjust to the device on the fly.
+local HalfDimensions = Vector2.new(GraphicService:GetDisplayResolution()) / 2
+GameWindow:SetDimensions(HalfDimensions.x, HalfDimensions.y) -- adjust to the device on the fly.
 local ToolbarBorder = EngineCore.PseudoStylesClass.new("border", 150, 150, 150, 3)
 local ToolbarRound = EngineCore.PseudoStylesClass.new("corner", 8)
 local ShutdownEvent = EngineCore.Event.new("shutdown-program")
