@@ -18,6 +18,8 @@ local renderer = GameWindow:GetRenderer() or {}
 local wdx, wdy = GameWindow:GetDimensions()
 local toolbar_padding = 10
 
+-- GameWindow:SetFullscreen(true)
+
 local InventoryLayout = {
     Padding = Vector2.new(toolbar_padding, toolbar_padding),
 
@@ -59,8 +61,9 @@ local ShapeBox = Vector3.new(TestCube:GetScale()) / 2
 local RandomVelocity = EngineCore.RandomClass.new(os.time())
 TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
 TestCubeHull:SetOrientation(math.rad(45), 2, 2, 0)
-
+TestCubeHull:GetOrientation()
 TestCube:SetFillMode("solid")
+
 
 Terrain:SetVertices({
     { 0, 0,  0 }, -- Vertex 1
@@ -74,15 +77,19 @@ Terrain:SetFaces({
     { 1, 3, 4 },
 })
 
+local temp = assert(GameWindow:LoadImage("./resources/app_default.png"))
+temp = assert(GameWindow:FlipImage(temp, false, false, { filter = "bilinear" }))
+local image = GameWindow:CreateImageObject(temp)
+
+image:SetSize(32, 32)
+
 local TerrainHull = assert(GameWindow:BindPhysics(Terrain))
+TerrainHull:SetGroup(GraphicService.PhysicsGroups.Default)
 
-
--- Configure terrain collision.
+-- Terrain configurations
+Terrain:SetFillMode("wireframe")
 TerrainHull:SetShapeBox(5, 0.01, 5)
 TerrainHull:SetStatic(true)
-
--- Render terrain as a wireframe.
-Terrain:SetFillMode("wireframe")
 
 local ToolbarInterface = GameWindow:CreateRect(0, 0, 200, 100, 210, 210, 210)
 ToolbarInterface = ToolbarInterface:ApplyStyle(ToolbarBorder)
@@ -95,6 +102,7 @@ InventoryButton = InventoryButton:ApplyStyle(ToolbarRound)
 
 local ControlsText = GameWindow:CreateText("W A S D - MOVE, left / right - LOOK", nil, nil, 5)
 ControlsText:SetFont(CambiraFont)
+ControlsText.Text = ""
 
 local BackpackImage = GameWindow:CreateImageObject(assert(BackpackIconId))
 
@@ -207,7 +215,7 @@ local function turn_camera(direction)
     MainCamera:SetRotation(direction.x, direction.y, direction.z)
 end
 
-RuntimeService.Stepped:Connect(function(dt)
+RuntimeService.Stepped:Connect(function(dt, wait)
     local moveDirection = Vector3.new(0, 0, 0)
 
     for key, vector in pairs(MovementConfiguration) do
@@ -217,7 +225,7 @@ RuntimeService.Stepped:Connect(function(dt)
     end
 
     GameWindow:StepPhysics(dt)
-    EngineCore.ColorPrint("DEBUG", TestCubeHull:GetOrientation())
+    -- EngineCore.ColorPrint("DEBUG", TestCubeHull:GetOrientation())
     InputService:SetGlobalInput(GameWindow:IsFocused())
     local currentRotation = Vector3.new(MainCamera:GetRotation())
     local rotationChange = Vector3.new(0, 0, 0)
@@ -245,7 +253,7 @@ RuntimeService.Stepped:Connect(function(dt)
         local newPosition = currentPos + displacement
         MainCamera:SetPosition(newPosition.x, newPosition.y, newPosition.z)
     end
-end)
+end, { yieldable = true })
 
 ShutdownEvent:Connect(function()
     RuntimeService._native:shutdown()

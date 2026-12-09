@@ -550,11 +550,13 @@ function PhysicsBody:Destroy()
     end
 end
 
+---@return number
 ---@return Vector3
 function PhysicsBody:GetOrientation()
-    local orientation = Vector3.new(physics_interface.body_get_orientation(self._worldId, self._id))
+    local w, x, y, z = physics_interface.body_get_orientation(self._worldId, self._id)
+    local orientation = Vector3.new(x, y, z)
     assert(orientation ~= nil, "failed to create orientation vector value")
-    return orientation
+    return w, orientation
 end
 
 ---@param w number
