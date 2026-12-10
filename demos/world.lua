@@ -61,27 +61,24 @@ local BackpackIconId, BackpackWidth, BackpackHeight = GameWindow:LoadImage("./re
 assert(type(BackpackWidth) == "number", "image failed to load:" .. tostring(BackpackWidth))
 assert(type(BackpackHeight) == "number", "image height failed to load")
 
-local TestCube = GameWindow:CreateCube(2.5, 2, -2.5, 0.5)
-local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
-local ShapeBox = Vector3.new(TestCube:GetScale()) / 2
-TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
-TestCubeHull:SetOrientation(math.rad(45), 2, 2, 0)
-TestCubeHull:SetCollidesWith(GraphicService.PhysicsGroups.Default)
-TestCube:SetFillMode("solid")
+-- local TestCube = GameWindow:CreateCube(2.5, 2, -2.5, 0.5)
+-- local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
+-- local ShapeBox = Vector3.new(TestCube:GetScale()) / 2
+-- TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
+-- TestCubeHull:SetOrientation(math.rad(45), 2, 2, 0)
+-- TestCubeHull:SetCollidesWith(GraphicService.PhysicsGroups.Default)
+-- TestCube:SetFillMode("solid")
 
-for _ = 0, 10 do
-    TestCubeHull:ApplyTorque(10, 12.5, 0)
-end
+-- InputService:BindAction("force-cube", "g", function(_, state, _)
+--     if state == "Pressed" then TestCubeHull:ApplyImpulse(0, 10, 0) end
+-- end)
 
-InputService:BindAction("force-cube", "space", function(_, state, _)
-    if state == "Pressed" then TestCubeHull:ApplyImpulse(0, 10, 0) end
-end)
-
-local WoodPlankFile = StorageService:GetFile("../resources/textures/wood_planks.png")
-local WoodPlanksImageId = assert(GameWindow:LoadImage(WoodPlankFile:GetPath()))
-local WoodPlanksImage = GameWindow:CreateImageObject(WoodPlanksImageId)
-local TextureStyle = EngineCore.PseudoStylesClass.new("texture", WoodPlanksImage.ImageId, 0)
-WoodPlanksImage.Visible, TestCube = false, TestCube:ApplyStyle(TextureStyle)
+-- local PseudoStyles <const> = EngineCore.PseudoStylesClass
+-- local WoodPlankPath = StorageService:GetFile("../resources/textures/wood_planks.png"):GetPath()
+-- local WoodPlanksImageId = assert(GameWindow:LoadImage(WoodPlankPath))
+-- local WoodPlanksImage = GameWindow:CreateImageObject(WoodPlanksImageId)
+-- local TextureStyle = PseudoStyles.new("texture", WoodPlanksImage.ImageId, PseudoStyles.Face.Bottom)
+-- WoodPlanksImage.Visible, TestCube = false, TestCube:ApplyStyle(TextureStyle)
 
 Terrain:SetVertices({
     { 0, 0,  0 }, -- Vertex 1
@@ -102,6 +99,40 @@ TerrainHull:SetGroup(GraphicService.PhysicsGroups.Default)
 Terrain:SetFillMode("wireframe")
 TerrainHull:SetShapeBox(5, 0.01, 5)
 TerrainHull:SetStatic(true)
+
+local CubeConfiguration = {
+    { ["size"] = Vector3.new(1, 1, 1) },
+    { ["size"] = Vector3.new(2, 1.5, 0.45) }
+}
+
+---@param config table<integer, { ["size"]: Vector3 }>
+local function spawn_cubes(config)
+    for _, CubeData in next, config do
+        local CubeSize = CubeData["size"]
+        local cube = GameWindow:CreateCube()
+        cube:SetPosition(Vector3.new(2.5, 2, 2.5))
+        cube:SetScale(CubeSize.x, CubeSize.y, CubeSize.z)
+        local hull = assert(GameWindow:BindPhysics(cube), "binding physics failed")
+        local random = EngineCore.RandomClass.new(os.time())
+        local half = Vector3.new(cube:GetScale()) / 2
+        hull:SetShapeBox(half.x, half.y, half.z)
+        cube:SetFillMode("solid")
+        hull:SetMass(1)
+
+        hull:ApplyTorque(10, 0, 0)
+
+        -- ---@param other PhysicsBody?
+        -- hull.Collided:Connect(function(other)
+        --     local x, y, z =
+        --     random:NextInteger(-1, 1) * 5,
+        --     random:NextInteger(-1, 1) * 5,
+        --     random:NextInteger(-1, 1) * 5
+        --     hull:ApplyForce(x, y, z)
+        -- end)
+
+        GameWindow:RenderObject(cube) -- start rendering
+    end
+end
 
 local ToolbarInterface = GameWindow:CreateRect(0, 0, 200, 100, 210, 210, 210)
 ToolbarInterface = ToolbarInterface:ApplyStyle(ToolbarBorder)
@@ -265,6 +296,10 @@ RuntimeService.Stepped:Connect(function(dt, wait)
         MainCamera:SetPosition(newPosition.x, newPosition.y, newPosition.z)
     end
 end, { yieldable = true })
+
+pcall(function(...)
+    spawn_cubes(CubeConfiguration)
+end)
 
 ShutdownEvent:Connect(function()
     RuntimeService._native:shutdown()

@@ -67,11 +67,12 @@ PseudoStyles.Type = {
     Border = "border",
     Corner = "corner",
     Texture = "texture",
+    Gradient = "gradient"
 }
 
 ---Face names for "texture". Kept as a table so code can write
 ---PseudoStyles.Face.Top instead of retyping the string.
----@type table<string, PseudoFace>
+-- -@type table<string, PseudoFace>
 PseudoStyles.Face = {
     All = "all",
     Front = "front",

@@ -11,6 +11,7 @@ local InstanceTyping = require("instance_type")
 ---@field NextNumber fun(self: RandomObject, min?: number, max?: number): number
 ---@field NextItem fun(self: RandomObject, tbl: table): any
 ---@field NextColor fun(self: RandomObject): integer, integer, integer
+---@field private __index RandomObject
 local RandomObject = {}
 RandomObject.__index = RandomObject
 InstanceTyping.SetType(RandomObject, "RandomObject")
