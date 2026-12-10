@@ -9,6 +9,17 @@
 #include <cmath>
 #include <limits>
 
+/*
+* FUTURE THINGS:
+* ==================================================================
+* Include a raycasting system in the future 3D graphics and physics.
+* Particle system from attachment points on an object instance.
+* Shading aka shadows instead of a basic lighting system 
+* using the WIP built-in raytracing system incorperated, 
+* not in use for instability reasons, cuasing memory overflow.
+* ==================================================================
+*/
+
 #include "inline_headers/graphics/renderer.hpp"
 #include "inline_headers/graphics/texture_store.hpp"
 #include "inline_headers/graphics/textured_raster.hpp"
@@ -25,6 +36,7 @@
 #include "inline_headers/graphics/text_layout.hpp"
 #include "inline_headers/graphics/default_font.hpp"
 #include "engine_configuration/info.hpp"
+
 #include <cstdlib>
 #include <unordered_set>
 #include <memory>

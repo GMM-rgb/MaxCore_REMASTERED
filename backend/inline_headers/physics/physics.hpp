@@ -153,7 +153,20 @@ struct Shape {
     // Compatibility entry point: the old signature. Builds the hull from the vertices alone; a failure leaves the shape as an empty
     // hull, as before, rather than throwing.
     void SetHull(const std::vector<Vec3>& localVertices, const std::vector<std::vector<int>>& /*faces*/) {
-        std::string why; if (!BuildHullFrom(localVertices, &why)) { type = ShapeType::Hull; hull = HullData(); hull.vertices = localVertices; }
+        std::string why;
+        if (BuildHullFrom(localVertices, &why)) return;
+        // No hull means no volume: a flat sheet (a floor, wall or ramp) or a line. That is a normal thing to collide with, so give it a
+        // thin solid along its own plane instead of leaving it as bare vertices, which have nothing for a collision test to separate on
+        // (measured: a cube dropped on such a plane floated 31 cm above it).
+        std::vector<Geo::V3> pts; pts.reserve(localVertices.size()); for (const Vec3& v : localVertices) pts.push_back({ v.x, v.y, v.z });
+        Geo::OrientedBox box; std::string fwhy;
+        if (AutoFit::FitFlat(pts, 0.1f, box, fwhy)) {
+            std::vector<Vec3> corners; corners.reserve(8);
+            for (int i = 0; i < 8; ++i) { const float sx = (i & 1) ? 1.0f : -1.0f, sy = (i & 2) ? 1.0f : -1.0f, sz = (i & 4) ? 1.0f : -1.0f;
+                const Geo::V3 c = box.center + box.axis[0] * (sx * box.halfExtents.x) + box.axis[1] * (sy * box.halfExtents.y) + box.axis[2] * (sz * box.halfExtents.z); corners.push_back({ c.x, c.y, c.z }); }
+            if (BuildHullFrom(corners, &why)) return;
+        }
+        type = ShapeType::Hull; hull = HullData(); hull.vertices = localVertices;      // nothing usable at all (e.g. every point identical)
     }
 };
 
@@ -832,10 +845,24 @@ inline bool PolytopeVsPolytope(const Polytope& polyA, const Polytope& polyB, Vec
     return true;
 }
 
+// The point inside a convex polytope that is guaranteed to be inside it: the mean of its vertices.
+inline Vec3 PolytopeCentroid(const Polytope& p) {
+    Vec3 c{ 0.0f, 0.0f, 0.0f };
+    if (p.vertices.empty()) return c;
+    for (const Vec3& v : p.vertices) { c.x += v.x; c.y += v.y; c.z += v.z; }
+    const float inv = 1.0f / (float)p.vertices.size();
+    return { c.x * inv, c.y * inv, c.z * inv };
+}
+
 inline bool HullVsBody(const Body& a, const Body& b, Contact& out) {
     Polytope polyA = BuildPolytope(a);
     Polytope polyB = BuildPolytope(b);
-    return PolytopeVsPolytope(polyA, polyB, a.position, b.position, out);
+    // The collision axis is oriented from A toward B using the line between the two SHAPES, so it is taken between their own centres, not
+    // between the two body origins. A mesh's origin can be anywhere (a floor modelled around (0,0,0) with its geometry 10 m away has
+    // its origin 10 m from its surface), and orienting by origins then points the axis the wrong way whenever the other body is between
+    // the origin and the surface: the contact then looked like a separating pair, nothing was resisted, and a fast cube drove straight
+    // through a wall.
+    return PolytopeVsPolytope(polyA, polyB, PolytopeCentroid(polyA), PolytopeCentroid(polyB), out);
 }
 
 // Sphere vs an arbitrary convex Hull. Exact when the sphere center ends
@@ -936,6 +963,9 @@ inline bool ComputeContact(const Body& a, const Body& b, Contact& out) {
     return true;
 }
 
+// =========================================================================
+// WORLD
+// =========================================================================
 struct World {
     std::unordered_map<int, Body> bodies;
     int nextBodyId = 1;
@@ -1031,7 +1061,7 @@ struct World {
             b.position = position; b.comLocal = { r.sphereCenter.x, r.sphereCenter.y, r.sphereCenter.z }; finish(b, mass, isStatic);
             info.rootId = AddBody(b); info.partIds = { info.rootId }; info.shape = "sphere"; return info.rootId;
         }
-        if (r.kind == AutoFit::Kind::Box) {
+        if (r.kind == AutoFit::Kind::Box || r.kind == AutoFit::Kind::Flat) {
             // An oriented box: a box collider aligned to the mesh's principal axes. The Body's own orientation is the object's, so the box is
             // expressed as a hull of its eight corners (which the engine treats exactly like a box for contact) offset to the mesh origin.
             std::vector<Vec3> corners; corners.reserve(8);
@@ -1039,7 +1069,7 @@ struct World {
                 const Geo::V3 c = r.box.center + r.box.axis[0] * (sx * r.box.halfExtents.x) + r.box.axis[1] * (sy * r.box.halfExtents.y) + r.box.axis[2] * (sz * r.box.halfExtents.z); corners.push_back({ c.x, c.y, c.z }); }
             Body b; if (!b.shape.BuildHullFrom(corners)) { info.note = "could not build the box collider"; return -1; }
             b.position = position; finish(b, mass, isStatic); SyncCenterOfMass(b);
-            info.rootId = AddBody(b); info.partIds = { info.rootId }; info.shape = "box"; return info.rootId;
+            info.rootId = AddBody(b); info.partIds = { info.rootId }; info.shape = (r.kind == AutoFit::Kind::Flat) ? "flat" : "box"; return info.rootId;
         }
         if (r.kind == AutoFit::Kind::Hull) {
             Body b; std::vector<Vec3> hv; hv.reserve(r.hullPoints.size()); for (const Geo::V3& v : r.hullPoints) hv.push_back({ v.x, v.y, v.z });
@@ -1106,10 +1136,44 @@ struct World {
     // and collision-resolution iterations the current quality level calls
     // for. Call once per frame/tick with your real frame delta -- the
     // substepping happens internally.
+    // The smallest dimension of a body's shape (full width, not half): how thick the thinnest part of it is.
+    static float ThinnestDimension(const Body& b) {
+        float dim;
+        if (b.shape.type == ShapeType::Sphere) dim = 2.0f * b.shape.radius;
+        else { const Vec3 h = b.shape.type == ShapeType::Hull ? b.shape.hull.aabbHalfExtents : b.shape.halfExtents; dim = 2.0f * (std::min)(h.x, (std::min)(h.y, h.z)); }
+        return dim > 1e-4f ? dim : 1e-4f;
+    }
+
+    // How many substeps the fastest dynamic body needs so it cannot jump over anything in one of them. `base` is the quality's own count,
+    // which is the floor; the result is capped at 64 so one very fast body cannot stall the frame.
+    // A body can skip across a thing only if it moves further than that thing's thickness (or its own, if it is thinner) between two tests.
+    // So the allowed travel per substep is a quarter of the THINNEST solid it could meet: its own thickness, or the thinnest other body in the
+    // world. Scenes with no thin walls and no fast bodies are unaffected.
+    int SubstepsForSpeed(float dt, int base) const {
+        float thinnest = 1e30f;                                       // the thinnest body anywhere (a 0.1 wall makes a fast cube step finely)
+        for (const auto& pair : bodies) { const Body& o = pair.second; if (o.isEnabled) thinnest = (std::min)(thinnest, ThinnestDimension(o)); }
+        int need = base;
+        for (const auto& pair : bodies) {
+            const Body& b = pair.second;
+            if (!b.isEnabled || b.isStatic || b.weldParentId >= 0) continue;
+            const float speed = std::sqrt(b.velocity.x * b.velocity.x + b.velocity.y * b.velocity.y + b.velocity.z * b.velocity.z);
+            if (!(speed > 0.0f) || !std::isfinite(speed)) continue;
+            const float limit = 0.25f * (std::min)(ThinnestDimension(b), thinnest);           // allowed travel per substep
+            const int n = (int)std::ceil(speed * dt / limit);
+            if (n > need) need = n;
+        }
+        return (std::min)(need, 64);
+    }
+
     void Step(float dt) {
         AutoAdjustQuality();
         RefreshWeldGroups();
         QualityProfile profile = GetQualityProfile(quality);
+        // Fast bodies get more substeps. Collision is tested at the END of each substep, so a body that travels further than the thickness
+        // of what it is flying at can land on the far side of it between two tests and never touch it at all (a 12 m/s cube against a 0.1
+        // thick wall moves 0.1 m per substep at quality 1: exactly the wall's thickness). The fastest body decides: the substep count is
+        // raised until no body moves more than a quarter of its own smallest dimension per substep, up to a cap, so slow scenes cost nothing.
+        profile.substeps = (std::max)(profile.substeps, SubstepsForSpeed(dt, profile.substeps));
         float subDt = dt / (float)profile.substeps;
 
         _touchedThisStep.clear();
@@ -1159,6 +1223,25 @@ struct World {
     // third) lag by one Step for the outermost link, since bodies here
     // are visited in arbitrary map order rather than parent-before-child
     // -- weld everything directly to one root body if that matters.
+    // Re-poses every welded child from its parent's CURRENT pose without advancing time and without touching any velocity. Call it after
+    // moving or turning a body directly (set position, set rotation, set orientation): the body jumps, and its welded parts must jump with it
+    // in the same instant, not lag until the next Step (measured: a rotated compound's pieces were 1.5 units apart for that interval).
+    // Parents are posed before their children, so a chain lands correctly in one pass.
+    void SyncWelds() {
+        std::vector<int> order; order.reserve(bodies.size());
+        for (const auto& pair : bodies) if (pair.second.weldParentId >= 0) order.push_back(pair.first);
+        auto depth = [&](int id) { int d = 0; for (int cur = id; d < 1000; ++d) { auto it = bodies.find(cur); if (it == bodies.end() || it->second.weldParentId < 0) break; cur = it->second.weldParentId; } return d; };
+        std::sort(order.begin(), order.end(), [&](int a, int b) { const int da = depth(a), db = depth(b); return da != db ? da < db : a < b; });
+        for (int id : order) {
+            Body& child = bodies[id]; Body* parent = GetBody(child.weldParentId); if (!parent) continue;
+            const RigidMath::Quat pq{ parent->orientation.w, parent->orientation.x, parent->orientation.y, parent->orientation.z };
+            const RigidMath::V3 off = RigidMath::Rotate(pq, { child.weldLocalOffset.x, child.weldLocalOffset.y, child.weldLocalOffset.z });
+            child.position = { parent->position.x + off.x, parent->position.y + off.y, parent->position.z + off.z };
+            const RigidMath::Quat cq = RigidMath::Normalized(RigidMath::Mul(pq, { child.weldLocalOrientation.w, child.weldLocalOrientation.x, child.weldLocalOrientation.y, child.weldLocalOrientation.z }));
+            child.orientation = { cq.w, cq.x, cq.y, cq.z }; child.rotation = QuatToEuler(child.orientation);
+        }
+    }
+
     void ApplyWelds(float dt) {
         if (dt <= 0.0f) return;
         for (auto& pair : bodies) {

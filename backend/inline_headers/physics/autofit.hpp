@@ -19,14 +19,14 @@
 namespace AutoFit {
 using namespace Geo;
 
-enum class Kind { Sphere, Box, Hull, Compound, Failed };
+enum class Kind { Sphere, Box, Hull, Compound, Flat, Failed };
 
 struct Result {
     Kind kind = Kind::Failed;
     std::string why;                    // for Failed: the reason. For others: a one-line note on what was chosen and why
     // Sphere
     V3 sphereCenter; float sphereRadius = 0;
-    // Box: centre and orientation in the MESH's coordinates
+    // Box: centre and orientation in the MESH's coordinates. Also used for Flat (a plane or a line given thickness).
     OrientedBox box;
     // Hull: the points to build it from
     std::vector<V3> hullPoints;
@@ -41,12 +41,46 @@ struct Options {
     float maxConcavity = 0.12f;         // a mesh whose hull wastes more than this is decomposed into convex pieces (needs triangles)
     bool allowPrimitives = true;        // false: only ever hull or compound
     bool allowDecompose = true;
+    bool allowFlat = true;              // a flat sheet or line becomes a thin box; false refuses it instead
+    float flatThickness = 0.1f;         // how thick that box is, in the mesh's own units (every axis with no real extent is padded to this)
 };
+
+// A flat or line-like cloud (a floor, a wall, a ramp, a sign, a rope) has no volume, so no convex hull and no volume comparison can
+// describe it, but it is a perfectly normal thing to give physics. It gets a thin box: the cloud's own principal axes, with every
+// axis that has (almost) no extent padded out to `thickness`. Returns false only if there is nothing to wrap (no finite points, or all
+// the same point).
+inline bool FitFlat(const std::vector<V3>& input, float thickness, OrientedBox& out, std::string& why) {
+    std::vector<V3> p; for (const V3& v : input) if (Finite(v)) p.push_back(v);
+    if (p.empty()) { why = "no finite points"; return false; }
+    V3 c{ 0, 0, 0 }; for (const V3& v : p) c = c + v; c = c * (1.0f / (float)p.size());
+    double C[3][3] = {}; for (const V3& v : p) { const double d[3] = { v.x - c.x, v.y - c.y, v.z - c.z }; for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) C[i][j] += d[i] * d[j]; }
+    double val[3], vec[3][3]; SymmetricEigen(C, val, vec);          // columns of vec are the principal axes
+    V3 ax[3]; for (int k = 0; k < 3; ++k) ax[k] = Norm(V3{ (float)vec[0][k], (float)vec[1][k], (float)vec[2][k] });
+    ax[1] = Norm(ax[1] - ax[0] * Dot(ax[1], ax[0])); ax[2] = Cross(ax[0], ax[1]);       // re-orthogonalise, right-handed
+    float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
+    for (const V3& v : p) for (int k = 0; k < 3; ++k) { const float d = Dot(v - c, ax[k]); lo[k] = std::fmin(lo[k], d); hi[k] = std::fmax(hi[k], d); }
+    float size = 0; for (int k = 0; k < 3; ++k) size = std::fmax(size, hi[k] - lo[k]);
+    if (!(size > 1e-12f)) { why = "all points are the same point"; return false; }
+    // The pad is `thickness`, but never more than a tenth of the mesh's own size, so a 0.05 sticker is not turned into a 0.1 slab.
+    const float minHalf = std::fmin(thickness, 0.1f * size) * 0.5f; V3 ctr = c; float half[3];
+    for (int k = 0; k < 3; ++k) { const float mid = 0.5f * (hi[k] + lo[k]); half[k] = std::fmax(0.5f * (hi[k] - lo[k]), minHalf); ctr = ctr + ax[k] * mid; }
+    out.center = ctr; out.axis[0] = ax[0]; out.axis[1] = ax[1]; out.axis[2] = ax[2]; out.halfExtents = { half[0], half[1], half[2] };
+    return true;
+}
 
 inline Result Choose(const std::vector<V3>& vertices, const std::vector<Tri>* tris, const Options& opt = Options()) {
     Result r;
     Hull hull; std::string why;
-    if (!ConvexHull(vertices, hull, why)) { r.why = why; return r; }
+    if (!ConvexHull(vertices, hull, why)) {
+        // No hull usually means no VOLUME: a flat sheet or a line. That is a legitimate collider, not an error.
+        const bool flatReason = why.find("one plane") != std::string::npos || why.find("one line") != std::string::npos || why.find("at least 4") != std::string::npos;
+        if (flatReason && opt.allowFlat) {
+            OrientedBox b; std::string fwhy;
+            if (FitFlat(vertices, opt.flatThickness, b, fwhy)) { r.kind = Kind::Flat; r.box = b; r.why = "flat mesh (" + why + "): given a " + std::to_string(opt.flatThickness) + " thick box so it can collide"; return r; }
+            r.why = fwhy; return r;
+        }
+        r.why = why; return r;
+    }
     MassProps mp; if (!ComputeMassProps(hull.vertices, hull.faces, mp, why)) { r.why = why; return r; }
     r.hullVolume = (float)mp.volume;
 
