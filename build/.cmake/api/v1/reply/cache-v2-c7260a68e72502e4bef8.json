@@ -15,7 +15,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/addr2line.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/addr2line.exe"
 		},
 		{
 			"name" : "CMAKE_AR",
@@ -31,7 +31,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/ar.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/ar.exe"
 		},
 		{
 			"name" : "CMAKE_ASM_NASM_COMPILER",
@@ -47,7 +47,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Program Files/NASM/nasm.exe"
+			"value" : "C:/Users/6041464/AppData/Local/bin/NASM/nasm.exe"
 		},
 		{
 			"name" : "CMAKE_ASM_NASM_COMPILER_WORKS",
@@ -88,22 +88,6 @@
 				{
 					"name" : "HELPSTRING",
 					"value" : "Flags used by the ASM_NASM compiler during DEBUG builds."
-				}
-			],
-			"type" : "STRING",
-			"value" : ""
-		},
-		{
-			"name" : "CMAKE_ASM_NASM_FLAGS_DEV",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "Flags used by the ASM_NASM compiler during DEV builds."
 				}
 			],
 			"type" : "STRING",
@@ -167,7 +151,7 @@
 				}
 			],
 			"type" : "STRING",
-			"value" : "Dev"
+			"value" : ""
 		},
 		{
 			"name" : "CMAKE_CACHEFILE_DIR",
@@ -179,7 +163,7 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "d:/MaxCore_REMASTERED/build"
+			"value" : "c:/Users/6041464/Documents/MaxCore_REMASTERED/build"
 		},
 		{
 			"name" : "CMAKE_CACHE_MAJOR_VERSION",
@@ -203,7 +187,7 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "3"
+			"value" : "5"
 		},
 		{
 			"name" : "CMAKE_CACHE_PATCH_VERSION",
@@ -215,7 +199,7 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "2"
+			"value" : "1"
 		},
 		{
 			"name" : "CMAKE_COMMAND",
@@ -227,7 +211,7 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "C:/Users/maxim/_C_/bin/cmake.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/cmake.exe"
 		},
 		{
 			"name" : "CMAKE_CPACK_COMMAND",
@@ -239,7 +223,7 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "C:/Users/maxim/_C_/bin/cpack.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/cpack.exe"
 		},
 		{
 			"name" : "CMAKE_CTEST_COMMAND",
@@ -251,7 +235,7 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "C:/Users/maxim/_C_/bin/ctest.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/ctest.exe"
 		},
 		{
 			"name" : "CMAKE_CXX_COMPILER",
@@ -267,7 +251,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/c++.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/c++.exe"
 		},
 		{
 			"name" : "CMAKE_CXX_COMPILER_AR",
@@ -283,7 +267,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/gcc-ar.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/gcc-ar.exe"
 		},
 		{
 			"name" : "CMAKE_CXX_COMPILER_RANLIB",
@@ -299,7 +283,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/gcc-ranlib.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/gcc-ranlib.exe"
 		},
 		{
 			"name" : "CMAKE_CXX_FLAGS",
@@ -332,22 +316,6 @@
 			],
 			"type" : "STRING",
 			"value" : "-g"
-		},
-		{
-			"name" : "CMAKE_CXX_FLAGS_DEV",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "Flags used by the CXX compiler during DEV builds."
-				}
-			],
-			"type" : "STRING",
-			"value" : ""
 		},
 		{
 			"name" : "CMAKE_CXX_FLAGS_MINSIZEREL",
@@ -427,7 +395,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/cc.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/cc.exe"
 		},
 		{
 			"name" : "CMAKE_C_COMPILER_AR",
@@ -443,7 +411,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/gcc-ar.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/gcc-ar.exe"
 		},
 		{
 			"name" : "CMAKE_C_COMPILER_RANLIB",
@@ -459,7 +427,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/gcc-ranlib.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/gcc-ranlib.exe"
 		},
 		{
 			"name" : "CMAKE_C_FLAGS",
@@ -492,22 +460,6 @@
 			],
 			"type" : "STRING",
 			"value" : "-g"
-		},
-		{
-			"name" : "CMAKE_C_FLAGS_DEV",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "Flags used by the C compiler during DEV builds."
-				}
-			],
-			"type" : "STRING",
-			"value" : ""
 		},
 		{
 			"name" : "CMAKE_C_FLAGS_MINSIZEREL",
@@ -574,6 +526,18 @@
 			"value" : "-lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32"
 		},
 		{
+			"name" : "CMAKE_DIAGNOSTIC_INIT",
+			"properties" : 
+			[
+				{
+					"name" : "HELPSTRING",
+					"value" : "Set initial state for CMake diagnostics; used to persist state set by command-line options across invocations."
+				}
+			],
+			"type" : "INTERNAL",
+			"value" : "CMD_AUTHOR=WARN;CMD_DEPRECATED=WARN;CMD_EXPERIMENTAL=WARN;CMD_STRICT=IGNORE;CMD_INSTALL_ABSOLUTE_DESTINATION=IGNORE;CMD_NON_TARGET_DIRECTIVE=IGNORE;CMD_POLICY=WARN;CMD_UNINITIALIZED=IGNORE;CMD_UNUSED_CLI=WARN"
+		},
+		{
 			"name" : "CMAKE_DLLTOOL",
 			"properties" : 
 			[
@@ -587,7 +551,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/dlltool.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/dlltool.exe"
 		},
 		{
 			"name" : "CMAKE_EDIT_COMMAND",
@@ -599,7 +563,19 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "C:/Users/maxim/_C_/bin/ccmake.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/ccmake.exe"
+		},
+		{
+			"name" : "CMAKE_ERROR_DEPRECATED",
+			"properties" : 
+			[
+				{
+					"name" : "HELPSTRING",
+					"value" : "Deprecated.  Use -W[no-]error=deprecated instead."
+				}
+			],
+			"type" : "INTERNAL",
+			"value" : "OFF"
 		},
 		{
 			"name" : "CMAKE_EXECUTABLE_FORMAT",
@@ -640,22 +616,6 @@
 				{
 					"name" : "HELPSTRING",
 					"value" : "Flags used by the linker during DEBUG builds."
-				}
-			],
-			"type" : "STRING",
-			"value" : ""
-		},
-		{
-			"name" : "CMAKE_EXE_LINKER_FLAGS_DEV",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "Flags used by the linker during DEV builds."
 				}
 			],
 			"type" : "STRING",
@@ -763,7 +723,7 @@
 				}
 			],
 			"type" : "STATIC",
-			"value" : "D:/MaxCore_REMASTERED/build/CMakeFiles/pkgRedirects"
+			"value" : "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/pkgRedirects"
 		},
 		{
 			"name" : "CMAKE_GENERATOR",
@@ -847,7 +807,7 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "D:/MaxCore_REMASTERED"
+			"value" : "C:/Users/6041464/Documents/MaxCore_REMASTERED"
 		},
 		{
 			"name" : "CMAKE_INSTALL_PREFIX",
@@ -875,7 +835,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/ld.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/ld.exe"
 		},
 		{
 			"name" : "CMAKE_LIST_FILE_NAME",
@@ -903,7 +863,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/AppData/Roaming/Python/Python313/Scripts/ninja.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/ninja.exe"
 		},
 		{
 			"name" : "CMAKE_MODULE_LINKER_FLAGS",
@@ -932,22 +892,6 @@
 				{
 					"name" : "HELPSTRING",
 					"value" : "Flags used by the linker during the creation of modules during DEBUG builds."
-				}
-			],
-			"type" : "STRING",
-			"value" : ""
-		},
-		{
-			"name" : "CMAKE_MODULE_LINKER_FLAGS_DEV",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "Flags used by the linker during the creation of modules during DEV builds."
 				}
 			],
 			"type" : "STRING",
@@ -1015,7 +959,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/nm.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/nm.exe"
 		},
 		{
 			"name" : "CMAKE_NUMBER_OF_MAKEFILES",
@@ -1043,7 +987,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/objcopy.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/objcopy.exe"
 		},
 		{
 			"name" : "CMAKE_OBJDUMP",
@@ -1059,7 +1003,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/objdump.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/objdump.exe"
 		},
 		{
 			"name" : "CMAKE_PLATFORM_INFO_INITIALIZED",
@@ -1147,7 +1091,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/ranlib.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/ranlib.exe"
 		},
 		{
 			"name" : "CMAKE_RC_COMPILER",
@@ -1163,7 +1107,7 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/windres.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/windres.exe"
 		},
 		{
 			"name" : "CMAKE_RC_COMPILER_WORKS",
@@ -1204,22 +1148,6 @@
 				{
 					"name" : "HELPSTRING",
 					"value" : "Flags for Windows Resource Compiler during DEBUG builds."
-				}
-			],
-			"type" : "STRING",
-			"value" : ""
-		},
-		{
-			"name" : "CMAKE_RC_FLAGS_DEV",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "Flags for Windows Resource Compiler during DEV builds."
 				}
 			],
 			"type" : "STRING",
@@ -1299,7 +1227,7 @@
 				}
 			],
 			"type" : "INTERNAL",
-			"value" : "C:/Users/maxim/_C_/share/cmake-4.3"
+			"value" : "C:/Users/6041464/.clang/w64devkit/share/cmake-4.5"
 		},
 		{
 			"name" : "CMAKE_SHARED_LINKER_FLAGS",
@@ -1328,22 +1256,6 @@
 				{
 					"name" : "HELPSTRING",
 					"value" : "Flags used by the linker during the creation of shared libraries during DEBUG builds."
-				}
-			],
-			"type" : "STRING",
-			"value" : ""
-		},
-		{
-			"name" : "CMAKE_SHARED_LINKER_FLAGS_DEV",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "Flags used by the linker during the creation of shared libraries during DEV builds."
 				}
 			],
 			"type" : "STRING",
@@ -1462,22 +1374,6 @@
 			"value" : ""
 		},
 		{
-			"name" : "CMAKE_STATIC_LINKER_FLAGS_DEV",
-			"properties" : 
-			[
-				{
-					"name" : "ADVANCED",
-					"value" : "1"
-				},
-				{
-					"name" : "HELPSTRING",
-					"value" : "Flags used by the archiver during the creation of static libraries during DEV builds."
-				}
-			],
-			"type" : "STRING",
-			"value" : ""
-		},
-		{
 			"name" : "CMAKE_STATIC_LINKER_FLAGS_MINSIZEREL",
 			"properties" : 
 			[
@@ -1539,7 +1435,19 @@
 				}
 			],
 			"type" : "FILEPATH",
-			"value" : "C:/Users/maxim/_C_/bin/strip.exe"
+			"value" : "C:/Users/6041464/.clang/w64devkit/bin/strip.exe"
+		},
+		{
+			"name" : "CMAKE_SYSTEM_ENVIRONMENT_ID",
+			"properties" : 
+			[
+				{
+					"name" : "HELPSTRING",
+					"value" : "Opaque identifier for the current system environment"
+				}
+			],
+			"type" : "INTERNAL",
+			"value" : ""
 		},
 		{
 			"name" : "CMAKE_TAPI",
@@ -1572,6 +1480,18 @@
 			],
 			"type" : "BOOL",
 			"value" : "FALSE"
+		},
+		{
+			"name" : "CMAKE_WARN_DEPRECATED",
+			"properties" : 
+			[
+				{
+					"name" : "HELPSTRING",
+					"value" : "Deprecated.  Use -W[no-]deprecated instead."
+				}
+			],
+			"type" : "INTERNAL",
+			"value" : "ON"
 		},
 		{
 			"name" : "FIND_PACKAGE_MESSAGE_DETAILS_Threads",
@@ -1607,7 +1527,7 @@
 				}
 			],
 			"type" : "STATIC",
-			"value" : "D:/MaxCore_REMASTERED/build"
+			"value" : "C:/Users/6041464/Documents/MaxCore_REMASTERED/build"
 		},
 		{
 			"name" : "lua_native_engine_IS_TOP_LEVEL",
@@ -1631,7 +1551,7 @@
 				}
 			],
 			"type" : "STATIC",
-			"value" : "D:/MaxCore_REMASTERED"
+			"value" : "C:/Users/6041464/Documents/MaxCore_REMASTERED"
 		}
 	],
 	"kind" : "cache",

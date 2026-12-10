@@ -8,34 +8,34 @@
 		},
 		"paths" : 
 		{
-			"cmake" : "C:/Users/maxim/_C_/bin/cmake.exe",
-			"cpack" : "C:/Users/maxim/_C_/bin/cpack.exe",
-			"ctest" : "C:/Users/maxim/_C_/bin/ctest.exe",
-			"root" : "C:/Users/maxim/_C_/share/cmake-4.3"
+			"cmake" : "C:/Users/6041464/.clang/w64devkit/bin/cmake.exe",
+			"cpack" : "C:/Users/6041464/.clang/w64devkit/bin/cpack.exe",
+			"ctest" : "C:/Users/6041464/.clang/w64devkit/bin/ctest.exe",
+			"root" : "C:/Users/6041464/.clang/w64devkit/share/cmake-4.5"
 		},
 		"version" : 
 		{
 			"isDirty" : false,
 			"major" : 4,
-			"minor" : 3,
-			"patch" : 2,
-			"string" : "4.3.2",
+			"minor" : 5,
+			"patch" : 1,
+			"string" : "4.5.1",
 			"suffix" : ""
 		}
 	},
 	"objects" : 
 	[
 		{
-			"jsonFile" : "codemodel-v2-9e1c472ee846c74c7146.json",
+			"jsonFile" : "codemodel-v2-b2a2ec92c1538506d945.json",
 			"kind" : "codemodel",
 			"version" : 
 			{
 				"major" : 2,
-				"minor" : 10
+				"minor" : 12
 			}
 		},
 		{
-			"jsonFile" : "cache-v2-7f951f2eddf80b1c479b.json",
+			"jsonFile" : "cache-v2-c7260a68e72502e4bef8.json",
 			"kind" : "cache",
 			"version" : 
 			{
@@ -44,7 +44,7 @@
 			}
 		},
 		{
-			"jsonFile" : "cmakeFiles-v1-f86c575ce0c3d62d021d.json",
+			"jsonFile" : "cmakeFiles-v1-01e7a51f90278bae2e69.json",
 			"kind" : "cmakeFiles",
 			"version" : 
 			{
@@ -53,7 +53,7 @@
 			}
 		},
 		{
-			"jsonFile" : "toolchains-v1-23a9780097ebb0468451.json",
+			"jsonFile" : "toolchains-v1-8a364b47ba8dca2eecf9.json",
 			"kind" : "toolchains",
 			"version" : 
 			{
@@ -90,7 +90,7 @@
 				"responses" : 
 				[
 					{
-						"jsonFile" : "cache-v2-7f951f2eddf80b1c479b.json",
+						"jsonFile" : "cache-v2-c7260a68e72502e4bef8.json",
 						"kind" : "cache",
 						"version" : 
 						{
@@ -99,16 +99,16 @@
 						}
 					},
 					{
-						"jsonFile" : "codemodel-v2-9e1c472ee846c74c7146.json",
+						"jsonFile" : "codemodel-v2-b2a2ec92c1538506d945.json",
 						"kind" : "codemodel",
 						"version" : 
 						{
 							"major" : 2,
-							"minor" : 10
+							"minor" : 12
 						}
 					},
 					{
-						"jsonFile" : "toolchains-v1-23a9780097ebb0468451.json",
+						"jsonFile" : "toolchains-v1-8a364b47ba8dca2eecf9.json",
 						"kind" : "toolchains",
 						"version" : 
 						{
@@ -117,7 +117,7 @@
 						}
 					},
 					{
-						"jsonFile" : "cmakeFiles-v1-f86c575ce0c3d62d021d.json",
+						"jsonFile" : "cmakeFiles-v1-01e7a51f90278bae2e69.json",
 						"kind" : "cmakeFiles",
 						"version" : 
 						{

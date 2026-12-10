@@ -64,6 +64,7 @@ _G.VERSION = string.char(0)
 ---@field Magnitude number
 ---@field Unit T
 ---@field Dot fun(self: T, other: T): number
+---@field Ceil fun(self: T): T, ok: boolean
 
 ----------------------------------------------------------------
 -- Vector2

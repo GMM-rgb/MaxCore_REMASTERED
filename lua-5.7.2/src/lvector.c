@@ -1,7 +1,6 @@
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
-#include <lprefix.h>
 #include "lua.h"
 #include "lauxlib.h"
 #include "lvector.h"
@@ -190,6 +189,36 @@ static int Vector3_Cross(lua_State *L) {
     return 1;
 }
 
+/* Math modification */
+
+static void check_math_value_ref(lua_State *L, MaxCoreVector *V) {
+    if (!V) lua_pushnil(L); lua_pushboolean(L, 0);
+}
+
+static int Vector2_Ceil(lua_State *L) {
+    MaxCoreVector *VectorValue = Vector_Check(L, 1, VECTOR2_METATABLE); check_math_value_ref(L, VectorValue);
+    const double upx = ceil(VectorValue->x), upy = ceil(VectorValue->y);
+    Vector_Push(L, VECTOR2_METATABLE, upx, upy, 0);
+    lua_pushboolean(L, 1);
+    return 2;
+}
+
+static int Vector3_Ceil(lua_State *L) {
+    MaxCoreVector *VectorValue = Vector_Check(L, 1, VECTOR3_METATABLE); check_math_value_ref(L, VectorValue);
+    const double upx = ceil(VectorValue->x), upy = ceil(VectorValue->y), upz = ceil(VectorValue->z);
+    Vector_Push(L, VECTOR3_METATABLE, upx, upy, upz);
+    return 2;
+}
+
+static int Vector2_Floor(lua_State *L) {
+    
+    return 2;
+}
+
+static int Vector3_Floor(lua_State *L) {
+    return 2;
+}
+
 /* Property access */
 
 static int Vector2_Index(lua_State *L) {
@@ -201,6 +230,7 @@ static int Vector2_Index(lua_State *L) {
     else if (strcmp(Key, "Magnitude") == 0) lua_pushnumber(L, Vector2_Magnitude(V));
     else if (strcmp(Key, "Unit") == 0) return Vector2_Unit(L);
     else if (strcmp(Key, "Dot") == 0) lua_pushcfunction(L, Vector2_Dot);
+    else if (strcmp(Key, "Ceil") == 0) lua_pushcfunction(L, Vector2_Ceil);
     else lua_pushnil(L);
 
     return 1;
@@ -217,6 +247,7 @@ static int Vector3_Index(lua_State *L) {
     else if (strcmp(Key, "Unit") == 0) return Vector3_Unit(L);
     else if (strcmp(Key, "Dot") == 0) lua_pushcfunction(L, Vector3_Dot);
     else if (strcmp(Key, "Cross") == 0) lua_pushcfunction(L, Vector3_Cross);
+    else if (strcmp(Key, "Ceil") == 0) lua_pushcfunction(L, Vector3_Ceil);
     else lua_pushnil(L);
 
     return 1;
@@ -308,6 +339,7 @@ static void Vector_RegisterMetatable(
     lua_pushcfunction(L, Unm); lua_setfield(L, -2, "__unm");
     lua_pushcfunction(L, Eq); lua_setfield(L, -2, "__eq");
     lua_pushcfunction(L, ToString); lua_setfield(L, -2, "__tostring");
+    
 
     lua_pop(L, 1);
 }
