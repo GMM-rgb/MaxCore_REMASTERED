@@ -13,7 +13,8 @@ package.path = package.path
 -- Native modules: adds .dylib / .so / .dll search patterns for ./build and
 -- friends, once, without duplicating entries. Must come AFTER package.path
 -- above, because that is what lets this require() find utils/native_paths.lua.
-require("utils.native_paths").Apply()
+local Paths <const> = require("utils.native_paths")
+Paths.Apply()
 
 local Objects = require("sub_modules.game_object")
 local PhysicsModule = require("sub_modules.physics_object")
@@ -166,11 +167,11 @@ local PhysicsModule = require("sub_modules.physics_object")
 
 
 ---@type boolean, NativeWindowInterface|string
-local native_ok, window_interface = pcall(require, "window_management")
+local window_interface = Paths.TryRequire("window_management")
 
-if not native_ok then
-    print("\27[33m[WindowService Warning]\27[0m Failed to load window_interface: " .. tostring(window_interface))
-end
+--if not native_ok then
+--    print("\27[33m[WindowService Warning]\27[0m Failed to load window_interface: " .. tostring(window_interface))
+--end
 
 -- =========================================================================
 -- CAMERA OBJECT IMPLEMENTATION
