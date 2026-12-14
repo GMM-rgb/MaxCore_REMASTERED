@@ -1,0 +1,25 @@
+---@class LogicInstancer
+---@field private __index LogicInstancer
+---@field public CreateLogicPanel fun(id: integer, x: number, y: number): self, GameObject?
+local LogicInstancer = {}
+LogicInstancer.__index = LogicInstancer
+
+function LogicInstancer.CreateLogicPanel(id, x, y)
+    assert(_G.WindowService, "no window service loaded")
+    local WindowObject <const> = assert(WindowService:GetWindow(id))
+    local self = setmetatable({}, LogicInstancer)
+
+    local corner = EngineCore.PseudoStylesClass.new("corner", 8)
+    local panel = WindowObject:CreateRect()
+    panel = panel:ApplyStyle(corner)
+
+    panel.Changed:Connect(function()
+        if panel.Visible ~= true then
+            panel:Destroy() -- cleanup from C++ backend
+        end
+    end)
+
+    return self, panel
+end
+
+return LogicInstancer

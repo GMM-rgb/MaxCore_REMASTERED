@@ -1012,7 +1012,7 @@ function RunnerService:KeepAlive()
     end
 end
 
-function RunnerService:destroy()
+function RunnerService:Destroy()
     -- print("Destroying & Shutting down runtime...")
     self._running = false
     if self._native then

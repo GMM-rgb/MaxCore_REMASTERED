@@ -28,7 +28,7 @@ package.cpath = package.cpath
 ---@field title_bar_height integer
 
 ---@class NativePlatformInterface
----@field get_os fun(): string
+---@field get_os_name fun(): string
 ---@field get_arch fun(): string
 ---@field get_cpu_cores fun(): integer
 ---@field get_memory_info fun(): PlatformMemoryInfo

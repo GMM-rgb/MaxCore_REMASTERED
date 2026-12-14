@@ -167,11 +167,11 @@ local PhysicsModule = require("sub_modules.physics_object")
 
 
 ---@type boolean, NativeWindowInterface|string
-local window_interface = Paths.TryRequire("window_management")
+local native_ok, window_interface = pcall(require, "window_management")
 
---if not native_ok then
---    print("\27[33m[WindowService Warning]\27[0m Failed to load window_interface: " .. tostring(window_interface))
---end
+if not native_ok then
+   print("\27[33m[WindowService Warning]\27[0m Failed to load window_interface: " .. tostring(window_interface))
+end
 
 -- =========================================================================
 -- CAMERA OBJECT IMPLEMENTATION
@@ -435,7 +435,7 @@ WindowObject.__index = WindowObject
 InstanceTyping.SetType(WindowObject, "WindowObject")
 
 ---@class WindowService
----@field private _windows table<integer, WindowObject>
+---@field public _windows table<integer, WindowObject>
 ---@field private _activeWindow WindowObject?
 local WindowService = {}
 WindowService.__index = WindowService
