@@ -1013,7 +1013,6 @@ function RunnerService:KeepAlive()
 end
 
 function RunnerService:Destroy()
-    -- print("Destroying & Shutting down runtime...")
     self._running = false
     if self._native then
         pcall(self._native.shutdown, self._native)  -- joins workers + timer thread

@@ -3658,8 +3658,8 @@ events:
     checks:
       - "Detecting C compiler ABI info"
     directories:
-      source: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-vv7jsg"
-      binary: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-vv7jsg"
+      source: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-tygish"
+      binary: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-tygish"
     cmakeVariables:
       CMAKE_CXX_STDLIB_MODULES_JSON: ""
       CMAKE_C_FLAGS: ""
@@ -3669,10 +3669,10 @@ events:
       variable: "CMAKE_C_ABI_COMPILED"
       cached: false
       stdout: |
-        Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-vv7jsg'
+        Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-tygish'
         
-        Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_37b67
-        [1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe   -v -o CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj -c C:/Users/6041464/_c_lang/share/cmake-4.4/Modules/CMakeCCompilerABI.c
+        Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_62a98
+        [1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe   -v -o CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj -c C:/Users/6041464/_c_lang/share/cmake-4.4/Modules/CMakeCCompilerABI.c
         Using built-in specs.
         COLLECT_GCC=C:\\Users\\6041464\\_c_lang\\bin\\gcc.exe
         Target: x86_64-w64-mingw32
@@ -3702,7 +3702,7 @@ events:
         COMPILER_PATH=C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/;C:/Users/6041464/_c_lang/bin/../libexec/gcc/
         LIBRARY_PATH=C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/;C:/Users/6041464/_c_lang/bin/../lib/gcc/;C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/;C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../
         COLLECT_GCC_OPTIONS='-fdiagnostics-color=always' '-v' '-c' '-o' 'CMakeFiles/cmTC_4f0c6.dir/CMakeCCompilerABI.c.obj' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_4f0c6.dir/CMakeCCompilerABI.c.'
-        [2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe  -v -Wl,-v CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj -o cmTC_37b67.exe -Wl,--out-implib,libcmTC_37b67.dll.a -Wl,--major-image-version,0,--minor-image-version,0   && cd ."
+        [2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe  -v -Wl,-v CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj -o cmTC_62a98.exe -Wl,--out-implib,libcmTC_62a98.dll.a -Wl,--major-image-version,0,--minor-image-version,0   && cd ."
         Using built-in specs.
         COLLECT_GCC=C:\\Users\\6041464\\_c_lang\\bin\\gcc.exe
         COLLECT_LTO_WRAPPER=C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/lto-wrapper.exe
@@ -3713,12 +3713,12 @@ events:
         gcc version 16.1.0 (GCC) 
         COMPILER_PATH=C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/;C:/Users/6041464/_c_lang/bin/../libexec/gcc/
         LIBRARY_PATH=C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/;C:/Users/6041464/_c_lang/bin/../lib/gcc/;C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/;C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../
-        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_37b67.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_37b67.'
-         C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_37b67.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_37b67.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o
+        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_62a98.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_62a98.'
+         C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_62a98.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_62a98.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o
         collect2 version 16.1.0
-        C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_37b67.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_37b67.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o
+        C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_62a98.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_62a98.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o
         GNU ld (GNU Binutils) 2.47.20260726
-        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_37b67.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_37b67.'
+        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_62a98.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_62a98.'
         
       exitCode: 0
   -
@@ -3751,10 +3751,10 @@ events:
       Parsed C implicit link information:
         link line regex: [^( *|.*[/\\])(ld[0-9]*(|\\.[a-rt-z][a-z]*|\\.s[a-np-z][a-z]*|\\.so[a-z]+)|wild|CMAKE_LINK_STARTFILE-NOTFOUND|([^/\\]+-)?ld|collect2)[^/\\]*( |$)]
         linker tool regex: [^[ 	]*(->|"|[0-9]+>[ 	-]*Build:[ 	0-9]+ ms[ 	]*)?[ 	]*(([^"]*[/\\])?(ld[0-9]*(|\\.[a-rt-z][a-z]*|\\.s[a-np-z][a-z]*|\\.so[a-z]+)|wild))("|,| |$)]
-        ignore line: [Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-vv7jsg']
+        ignore line: [Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-tygish']
         ignore line: []
-        ignore line: [Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_37b67]
-        ignore line: [[1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe   -v -o CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj -c C:/Users/6041464/_c_lang/share/cmake-4.4/Modules/CMakeCCompilerABI.c]
+        ignore line: [Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_62a98]
+        ignore line: [[1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe   -v -o CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj -c C:/Users/6041464/_c_lang/share/cmake-4.4/Modules/CMakeCCompilerABI.c]
         ignore line: [Using built-in specs.]
         ignore line: [COLLECT_GCC=C:\\Users\\6041464\\_c_lang\\bin\\gcc.exe]
         ignore line: [Target: x86_64-w64-mingw32]
@@ -3788,7 +3788,7 @@ events:
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/]
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../]
         ignore line: [COLLECT_GCC_OPTIONS='-fdiagnostics-color=always' '-v' '-c' '-o' 'CMakeFiles/cmTC_4f0c6.dir/CMakeCCompilerABI.c.obj' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_4f0c6.dir/CMakeCCompilerABI.c.']
-        ignore line: [[2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe  -v -Wl -v CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj -o cmTC_37b67.exe -Wl --out-implib libcmTC_37b67.dll.a -Wl --major-image-version 0 --minor-image-version 0   && cd ."]
+        ignore line: [[2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe  -v -Wl -v CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj -o cmTC_62a98.exe -Wl --out-implib libcmTC_62a98.dll.a -Wl --major-image-version 0 --minor-image-version 0   && cd ."]
         ignore line: [Using built-in specs.]
         ignore line: [COLLECT_GCC=C:\\Users\\6041464\\_c_lang\\bin\\gcc.exe]
         ignore line: [COLLECT_LTO_WRAPPER=C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/lto-wrapper.exe]
@@ -3803,15 +3803,15 @@ events:
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/]
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/]
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../]
-        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_37b67.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_37b67.']
-        link line: [ C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_37b67.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_37b67.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_62a98.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_62a98.']
+        link line: [ C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_62a98.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_62a98.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
           arg [C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe] ==> ignore
           arg [--sysroot=/w64devkit] ==> ignore
           arg [-m] ==> ignore
           arg [i386pep] ==> ignore
           arg [-Bdynamic] ==> search dynamic
           arg [-o] ==> ignore
-          arg [cmTC_37b67.exe] ==> ignore
+          arg [cmTC_62a98.exe] ==> ignore
           arg [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o] ==> obj [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o]
           arg [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o] ==> obj [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o]
           arg [-LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0] ==> dir [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0]
@@ -3819,9 +3819,9 @@ events:
           arg [-LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib] ==> dir [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib]
           arg [-LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../..] ==> dir [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../..]
           arg [-v] ==> ignore
-          arg [CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj] ==> ignore
+          arg [CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj] ==> ignore
           arg [--out-implib] ==> ignore
-          arg [libcmTC_37b67.dll.a] ==> ignore
+          arg [libcmTC_62a98.dll.a] ==> ignore
           arg [--major-image-version] ==> ignore
           arg [0] ==> ignore
           arg [--minor-image-version] ==> ignore
@@ -3843,9 +3843,9 @@ events:
           arg [-lkernel32] ==> lib [kernel32]
           arg [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> obj [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
         ignore line: [collect2 version 16.1.0]
-        link line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_37b67.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_37b67.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> linker [C:\\Users\\6041464\\_c_lang\\bin/ld.exe]
-        link line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_37b67.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_37b67.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> linker architecture flags [-m;i386pep]
-        ignore line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_37b67.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_37b67.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_37b67.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
+        link line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_62a98.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_62a98.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> linker [C:\\Users\\6041464\\_c_lang\\bin/ld.exe]
+        link line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_62a98.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_62a98.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> linker architecture flags [-m;i386pep]
+        ignore line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_62a98.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_62a98.dir/CMakeCCompilerABI.c.obj --out-implib libcmTC_62a98.dll.a --major-image-version 0 --minor-image-version 0 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
         linker tool for 'C': C:/Users/6041464/_c_lang/bin/ld.exe -m;i386pep
         remove lib [msvcrt]
         remove lib [msvcrt]
@@ -3881,8 +3881,8 @@ events:
     checks:
       - "Detecting CXX compiler ABI info"
     directories:
-      source: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-uzadm9"
-      binary: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-uzadm9"
+      source: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-dm4hc4"
+      binary: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-dm4hc4"
     cmakeVariables:
       CMAKE_CXX_FLAGS: ""
       CMAKE_CXX_FLAGS_DEBUG: "-g"
@@ -3893,10 +3893,10 @@ events:
       variable: "CMAKE_CXX_ABI_COMPILED"
       cached: false
       stdout: |
-        Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-uzadm9'
+        Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-dm4hc4'
         
-        Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_2d326
-        [1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-g++.exe   -v -o CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj -c C:/Users/6041464/_c_lang/share/cmake-4.4/Modules/CMakeCXXCompilerABI.cpp
+        Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_3a49c
+        [1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-g++.exe   -v -o CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj -c C:/Users/6041464/_c_lang/share/cmake-4.4/Modules/CMakeCXXCompilerABI.cpp
         Using built-in specs.
         COLLECT_GCC=C:\\Users\\6041464\\_c_lang\\bin\\g++.exe
         Target: x86_64-w64-mingw32
@@ -3932,7 +3932,7 @@ events:
         COMPILER_PATH=C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/;C:/Users/6041464/_c_lang/bin/../libexec/gcc/
         LIBRARY_PATH=C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/;C:/Users/6041464/_c_lang/bin/../lib/gcc/;C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/;C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../
         COLLECT_GCC_OPTIONS='-fdiagnostics-color=always' '-v' '-c' '-o' 'CMakeFiles/cmTC_0a908.dir/CMakeCXXCompilerABI.cpp.obj' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_0a908.dir/CMakeCXXCompilerABI.cpp.'
-        [2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-g++.exe  -v -Wl,-v CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj -o cmTC_2d326.exe -Wl,--out-implib,libcmTC_2d326.dll.a -Wl,--major-image-version,0,--minor-image-version,0   && cd ."
+        [2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-g++.exe  -v -Wl,-v CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj -o cmTC_3a49c.exe -Wl,--out-implib,libcmTC_3a49c.dll.a -Wl,--major-image-version,0,--minor-image-version,0   && cd ."
         Using built-in specs.
         COLLECT_GCC=C:\\Users\\6041464\\_c_lang\\bin\\g++.exe
         COLLECT_LTO_WRAPPER=C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/lto-wrapper.exe
@@ -3943,12 +3943,12 @@ events:
         gcc version 16.1.0 (GCC) 
         COMPILER_PATH=C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/;C:/Users/6041464/_c_lang/bin/../libexec/gcc/
         LIBRARY_PATH=C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/;C:/Users/6041464/_c_lang/bin/../lib/gcc/;C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/;C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../
-        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_2d326.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_2d326.'
-         C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_2d326.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_2d326.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o
+        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_3a49c.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_3a49c.'
+         C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_3a49c.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_3a49c.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o
         collect2 version 16.1.0
-        C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_2d326.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_2d326.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o
+        C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_3a49c.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_3a49c.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o
         GNU ld (GNU Binutils) 2.47.20260726
-        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_2d326.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_2d326.'
+        COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_3a49c.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_3a49c.'
         
       exitCode: 0
   -
@@ -3987,10 +3987,10 @@ events:
       Parsed CXX implicit link information:
         link line regex: [^( *|.*[/\\])(ld[0-9]*(|\\.[a-rt-z][a-z]*|\\.s[a-np-z][a-z]*|\\.so[a-z]+)|wild|CMAKE_LINK_STARTFILE-NOTFOUND|([^/\\]+-)?ld|collect2)[^/\\]*( |$)]
         linker tool regex: [^[ 	]*(->|"|[0-9]+>[ 	-]*Build:[ 	0-9]+ ms[ 	]*)?[ 	]*(([^"]*[/\\])?(ld[0-9]*(|\\.[a-rt-z][a-z]*|\\.s[a-np-z][a-z]*|\\.so[a-z]+)|wild))("|,| |$)]
-        ignore line: [Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-uzadm9']
+        ignore line: [Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-dm4hc4']
         ignore line: []
-        ignore line: [Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_2d326]
-        ignore line: [[1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-g++.exe   -v -o CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj -c C:/Users/6041464/_c_lang/share/cmake-4.4/Modules/CMakeCXXCompilerABI.cpp]
+        ignore line: [Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_3a49c]
+        ignore line: [[1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-g++.exe   -v -o CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj -c C:/Users/6041464/_c_lang/share/cmake-4.4/Modules/CMakeCXXCompilerABI.cpp]
         ignore line: [Using built-in specs.]
         ignore line: [COLLECT_GCC=C:\\Users\\6041464\\_c_lang\\bin\\g++.exe]
         ignore line: [Target: x86_64-w64-mingw32]
@@ -4030,7 +4030,7 @@ events:
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/]
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../]
         ignore line: [COLLECT_GCC_OPTIONS='-fdiagnostics-color=always' '-v' '-c' '-o' 'CMakeFiles/cmTC_0a908.dir/CMakeCXXCompilerABI.cpp.obj' '-mtune=generic' '-march=x86-64' '-dumpdir' 'CMakeFiles/cmTC_0a908.dir/CMakeCXXCompilerABI.cpp.']
-        ignore line: [[2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-g++.exe  -v -Wl -v CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj -o cmTC_2d326.exe -Wl --out-implib libcmTC_2d326.dll.a -Wl --major-image-version 0 --minor-image-version 0   && cd ."]
+        ignore line: [[2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-g++.exe  -v -Wl -v CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj -o cmTC_3a49c.exe -Wl --out-implib libcmTC_3a49c.dll.a -Wl --major-image-version 0 --minor-image-version 0   && cd ."]
         ignore line: [Using built-in specs.]
         ignore line: [COLLECT_GCC=C:\\Users\\6041464\\_c_lang\\bin\\g++.exe]
         ignore line: [COLLECT_LTO_WRAPPER=C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/lto-wrapper.exe]
@@ -4045,15 +4045,15 @@ events:
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/]
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/]
         ignore line: [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../]
-        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_2d326.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_2d326.']
-        link line: [ C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_2d326.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_2d326.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
+        ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_3a49c.exe' '-mtune=generic' '-march=x86-64' '-dumpdir' 'cmTC_3a49c.']
+        link line: [ C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_3a49c.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_3a49c.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
           arg [C:/Users/6041464/_c_lang/bin/../libexec/gcc/x86_64-w64-mingw32/16.1.0/collect2.exe] ==> ignore
           arg [--sysroot=/w64devkit] ==> ignore
           arg [-m] ==> ignore
           arg [i386pep] ==> ignore
           arg [-Bdynamic] ==> search dynamic
           arg [-o] ==> ignore
-          arg [cmTC_2d326.exe] ==> ignore
+          arg [cmTC_3a49c.exe] ==> ignore
           arg [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o] ==> obj [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o]
           arg [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o] ==> obj [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o]
           arg [-LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0] ==> dir [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0]
@@ -4061,9 +4061,9 @@ events:
           arg [-LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib] ==> dir [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib]
           arg [-LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../..] ==> dir [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../..]
           arg [-v] ==> ignore
-          arg [CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj] ==> ignore
+          arg [CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj] ==> ignore
           arg [--out-implib] ==> ignore
-          arg [libcmTC_2d326.dll.a] ==> ignore
+          arg [libcmTC_3a49c.dll.a] ==> ignore
           arg [--major-image-version] ==> ignore
           arg [0] ==> ignore
           arg [--minor-image-version] ==> ignore
@@ -4086,9 +4086,9 @@ events:
           arg [-lkernel32] ==> lib [kernel32]
           arg [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> obj [C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
         ignore line: [collect2 version 16.1.0]
-        link line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_2d326.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_2d326.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> linker [C:\\Users\\6041464\\_c_lang\\bin/ld.exe]
-        link line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_2d326.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_2d326.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> linker architecture flags [-m;i386pep]
-        ignore line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_2d326.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_2d326.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_2d326.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
+        link line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_3a49c.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_3a49c.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> linker [C:\\Users\\6041464\\_c_lang\\bin/ld.exe]
+        link line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_3a49c.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_3a49c.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o] ==> linker architecture flags [-m;i386pep]
+        ignore line: [C:\\Users\\6041464\\_c_lang\\bin/ld.exe --sysroot=/w64devkit -m i386pep -Bdynamic -o cmTC_3a49c.exe C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib/crt2.o C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtbegin.o -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0 -LC:/Users/6041464/_c_lang/bin/../lib/gcc -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../../../lib -LC:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/../../.. -v CMakeFiles/cmTC_3a49c.dir/CMakeCXXCompilerABI.cpp.obj --out-implib libcmTC_3a49c.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 C:/Users/6041464/_c_lang/bin/../lib/gcc/x86_64-w64-mingw32/16.1.0/crtend.o]
         linker tool for 'CXX': C:/Users/6041464/_c_lang/bin/ld.exe -m;i386pep
         remove lib [msvcrt]
         remove lib [msvcrt]
@@ -4126,8 +4126,8 @@ events:
     checks:
       - "Performing Test CMAKE_HAVE_LIBC_PTHREAD"
     directories:
-      source: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-oa34ko"
-      binary: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-oa34ko"
+      source: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-aj8vzh"
+      binary: "C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-aj8vzh"
     cmakeVariables:
       CMAKE_CXX_STDLIB_MODULES_JSON: ""
       CMAKE_C_FLAGS: ""
@@ -4138,11 +4138,11 @@ events:
       variable: "CMAKE_HAVE_LIBC_PTHREAD"
       cached: true
       stdout: |
-        Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-oa34ko'
+        Change Dir: 'C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-aj8vzh'
         
-        Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_8d2fe
-        [1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe -DCMAKE_HAVE_LIBC_PTHREAD   -o CMakeFiles/cmTC_8d2fe.dir/src.c.obj -c C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-oa34ko/src.c
-        [2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe   CMakeFiles/cmTC_8d2fe.dir/src.c.obj -o cmTC_8d2fe.exe -Wl,--out-implib,libcmTC_8d2fe.dll.a -Wl,--major-image-version,0,--minor-image-version,0  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 && cd ."
+        Run Build Command(s): C:/Users/6041464/_c_lang/bin/ninja.exe -v cmTC_a93ab
+        [1/2] C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe -DCMAKE_HAVE_LIBC_PTHREAD   -o CMakeFiles/cmTC_a93ab.dir/src.c.obj -c C:/Users/6041464/Documents/MaxCore_REMASTERED/build/CMakeFiles/CMakeScratch/TryCompile-aj8vzh/src.c
+        [2/2] C:\\WINDOWS\\system32\\cmd.exe /C "cd . && C:\\Users\\6041464\\_c_lang\\bin\\ccache-gcc.exe   CMakeFiles/cmTC_a93ab.dir/src.c.obj -o cmTC_a93ab.exe -Wl,--out-implib,libcmTC_a93ab.dll.a -Wl,--major-image-version,0,--minor-image-version,0  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 && cd ."
         
       exitCode: 0
 ...

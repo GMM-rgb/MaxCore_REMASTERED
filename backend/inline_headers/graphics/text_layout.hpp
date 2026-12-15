@@ -49,7 +49,7 @@ inline uint32_t NextCodepoint(const std::string& s, size_t& i) {
 enum class Align { Left, Center, Right };
 
 struct Options {
-    float size = 16.0f;            // em height in pixels
+    float size = 2.0f;            // em height in pixels
     uint32_t color = 0xFFFFFFFFu;  // AARRGGBB fill
     bool stroke = false;
     uint32_t strokeColor = 0xFF000000u;
