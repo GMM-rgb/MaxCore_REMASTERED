@@ -17,21 +17,32 @@ local events = { running = EngineCore.Event.new("running-status-check") }
 local StableAliasingQaulity = WindowService:GetMaxAliasingQuality()
 local AliasingQaulity = window:SetAliasingQuality("2d", StableAliasingQaulity)
 EngineCore.ColorPrint("SUCCESS", window:GetRenderer().description)
--- window:SetIcon({ default = true }, ProgramIconSource:GetPath())
-window:SetPosition(wpos.x, wpos.y)
+window:SetIcon({ default = true }, ProgramIconSource:GetPath())
+window:SetPosition(wpos.x, wpos.y); window:SetFullscreen(true)
+local pworld = assert(window:CreatePhysicsWorld())
+local cube = window:CreateCube(0, 0, 0)
+window:BindPhysics(cube)
+cube.Wireframe = "solid"
 
----@param ok boolean
-events.running:Connect(function(ok)
-    if not ok then
-        RunnerService:Destroy()
-    end
-end)
+window:CreateCube(0, -0.5, 0)
+
+local cam = window:CreateCamera(0, 0, -1, 70, 0.1, 100)
+window:SetActiveCamera(assert(cam))
 
 local EngineVersionLabel = window:CreateText("ENGINE VERSION:\t" .. VERSION, 0, 0, 1.5, 255, 255, 255, WindowService:GetMaxTextQuality())
 local MenuHandle = MenuHandler.InterfaceMenu.new(window:GetId())
 
+---@param ok boolean
+events.running:Connect(function(ok)
+    if not ok then
+        MenuHandle:Destroy()
+        RunnerService:Destroy()
+    end
+end)
+
 RunnerService.Heartbeat:Connect(function(dt)
     wdx, wdy = window:GetDimensions()
+    window:StepPhysics(dt)
 end, { whenRunning = "skip" })
 
 RunnerService.RenderStepped:Connect(function(dt, wait)
