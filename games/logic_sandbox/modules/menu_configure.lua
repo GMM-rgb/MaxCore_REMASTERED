@@ -37,8 +37,6 @@ local function CreateMenuInterface(self, config)
         title_container:SetPosition(nvector)
 
         setup_title(title_label, title_container)
-        
-        io.stdout:write(1 / dt, "\n")
     end, { whenRunning = "replace" }); RunnerService._native:drain(os.time(), #RunnerService._ready)
 
     self.Destroy = function()

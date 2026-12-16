@@ -17,6 +17,13 @@ typedef enum VectorOperation {
 
 /* Internal helpers */
 
+static int MaxCore_IndexMetatable(lua_State *L, int ObjIndex, const char *Key) {
+    if (luaL_getmetafield(L, ObjIndex, Key) == LUA_TNIL) {
+        lua_pushnil(L);
+    }
+    return 1;
+}
+
 static MaxCoreVector *Vector_Check(lua_State *L, int Index, const char *Metatable) {
     return (MaxCoreVector *)luaL_checkudata(L, Index, Metatable);
 }
@@ -192,7 +199,10 @@ static int Vector3_Cross(lua_State *L) {
 /* Math modification */
 
 static void check_math_value_ref(lua_State *L, MaxCoreVector *V) {
-    if (!V) lua_pushnil(L); lua_pushboolean(L, 0);
+    if (!V) {
+        lua_pushnil(L);
+        lua_pushboolean(L, 0);
+    }
 }
 
 static int Vector2_Ceil(lua_State *L) {
@@ -210,14 +220,14 @@ static int Vector3_Ceil(lua_State *L) {
     return 2;
 }
 
-static int Vector2_Floor(lua_State *L) {
+// static int Vector2_Floor(lua_State *L) {
     
-    return 2;
-}
+//     return 2;
+// }
 
-static int Vector3_Floor(lua_State *L) {
-    return 2;
-}
+// static int Vector3_Floor(lua_State *L) {
+//     return 2;
+// }
 
 /* Property access */
 
@@ -225,32 +235,30 @@ static int Vector2_Index(lua_State *L) {
     MaxCoreVector *V = Vector_Check(L, 1, VECTOR2_METATABLE);
     const char *Key = luaL_checkstring(L, 2);
 
-    if (strcmp(Key, "X") == 0 || strcmp(Key, "x") == 0) lua_pushnumber(L, V->x);
-    else if (strcmp(Key, "Y") == 0 || strcmp(Key, "y") == 0) lua_pushnumber(L, V->y);
-    else if (strcmp(Key, "Magnitude") == 0) lua_pushnumber(L, Vector2_Magnitude(V));
-    else if (strcmp(Key, "Unit") == 0) return Vector2_Unit(L);
-    else if (strcmp(Key, "Dot") == 0) lua_pushcfunction(L, Vector2_Dot);
-    else if (strcmp(Key, "Ceil") == 0) lua_pushcfunction(L, Vector2_Ceil);
-    else lua_pushnil(L);
+    if (strcmp(Key, "X") == 0 || strcmp(Key, "x") == 0) { lua_pushnumber(L, V->x); return 1; }
+    if (strcmp(Key, "Y") == 0 || strcmp(Key, "y") == 0) { lua_pushnumber(L, V->y); return 1; }
+    if (strcmp(Key, "Magnitude") == 0) { lua_pushnumber(L, Vector2_Magnitude(V)); return 1; }
+    if (strcmp(Key, "Unit") == 0) return Vector2_Unit(L);
+    if (strcmp(Key, "Dot") == 0) { lua_pushcfunction(L, Vector2_Dot); return 1; }
+    if (strcmp(Key, "Ceil") == 0) { lua_pushcfunction(L, Vector2_Ceil); return 1; }
 
-    return 1;
+    return MaxCore_IndexMetatable(L, 1, Key);
 }
 
 static int Vector3_Index(lua_State *L) {
     MaxCoreVector *V = Vector_Check(L, 1, VECTOR3_METATABLE);
     const char *Key = luaL_checkstring(L, 2);
 
-    if (strcmp(Key, "X") == 0 || strcmp(Key, "x") == 0) lua_pushnumber(L, V->x);
-    else if (strcmp(Key, "Y") == 0 || strcmp(Key, "y") == 0) lua_pushnumber(L, V->y);
-    else if (strcmp(Key, "Z") == 0 || strcmp(Key, "z") == 0) lua_pushnumber(L, V->z);
-    else if (strcmp(Key, "Magnitude") == 0) lua_pushnumber(L, Vector3_Magnitude(V));
-    else if (strcmp(Key, "Unit") == 0) return Vector3_Unit(L);
-    else if (strcmp(Key, "Dot") == 0) lua_pushcfunction(L, Vector3_Dot);
-    else if (strcmp(Key, "Cross") == 0) lua_pushcfunction(L, Vector3_Cross);
-    else if (strcmp(Key, "Ceil") == 0) lua_pushcfunction(L, Vector3_Ceil);
-    else lua_pushnil(L);
+    if (strcmp(Key, "X") == 0 || strcmp(Key, "x") == 0) { lua_pushnumber(L, V->x); return 1; }
+    if (strcmp(Key, "Y") == 0 || strcmp(Key, "y") == 0) { lua_pushnumber(L, V->y); return 1; }
+    if (strcmp(Key, "Z") == 0 || strcmp(Key, "z") == 0) { lua_pushnumber(L, V->z); return 1; }
+    if (strcmp(Key, "Magnitude") == 0) { lua_pushnumber(L, Vector3_Magnitude(V)); return 1; }
+    if (strcmp(Key, "Unit") == 0) return Vector3_Unit(L);
+    if (strcmp(Key, "Dot") == 0) { lua_pushcfunction(L, Vector3_Dot); return 1; }
+    if (strcmp(Key, "Cross") == 0) { lua_pushcfunction(L, Vector3_Cross); return 1; }
+    if (strcmp(Key, "Ceil") == 0) { lua_pushcfunction(L, Vector3_Ceil); return 1; }
 
-    return 1;
+    return MaxCore_IndexMetatable(L, 1, Key);
 }
 
 /* Mutable component assignment */
@@ -262,7 +270,7 @@ static int Vector2_NewIndex(lua_State *L) {
     if (strcmp(Key, "X") == 0 || strcmp(Key, "x") == 0) V->x = luaL_checknumber(L, 3);
     else if (strcmp(Key, "Y") == 0 || strcmp(Key, "y") == 0) V->y = luaL_checknumber(L, 3);
     else return luaL_error(L, "Vector2 has no writable property '%s'", Key);
-
+    
     return 0;
 }
 
@@ -281,16 +289,14 @@ static int Vector3_NewIndex(lua_State *L) {
 /* String conversion */
 
 static int Vector2_ToString(lua_State *L) {
-    MaxCoreVector *V = Vector_Check(L, 1, VECTOR2_METATABLE);
-    char Buffer[128];
+    MaxCoreVector *V = Vector_Check(L, 1, VECTOR2_METATABLE); char Buffer[128];
     snprintf(Buffer, sizeof(Buffer), "Vector2(%g, %g)", (double)V->x, (double)V->y);
     lua_pushstring(L, Buffer);
     return 1;
 }
 
 static int Vector3_ToString(lua_State *L) {
-    MaxCoreVector *V = Vector_Check(L, 1, VECTOR3_METATABLE);
-    char Buffer[128];
+    MaxCoreVector *V = Vector_Check(L, 1, VECTOR3_METATABLE); char Buffer[128]; // limited memory string
     snprintf(Buffer, sizeof(Buffer), "Vector3(%g, %g, %g)", (double)V->x, (double)V->y, (double)V->z);
     lua_pushstring(L, Buffer);
     return 1;
@@ -313,6 +319,7 @@ static int Vector3_New(lua_State *L) {
     return 1;
 }
 
+
 /* Registration */
 
 static void Vector_RegisterMetatable(
@@ -330,6 +337,7 @@ static void Vector_RegisterMetatable(
 ) {
     luaL_newmetatable(L, Metatable);
 
+    lua_pushstring(L, Metatable); lua_setfield(L, -2, "__max_type");
     lua_pushcfunction(L, Index); lua_setfield(L, -2, "__index");
     lua_pushcfunction(L, NewIndex); lua_setfield(L, -2, "__newindex");
     lua_pushcfunction(L, Add); lua_setfield(L, -2, "__add");
@@ -340,7 +348,6 @@ static void Vector_RegisterMetatable(
     lua_pushcfunction(L, Eq); lua_setfield(L, -2, "__eq");
     lua_pushcfunction(L, ToString); lua_setfield(L, -2, "__tostring");
     
-
     lua_pop(L, 1);
 }
 
@@ -354,7 +361,7 @@ static void Vector_RegisterLibrary(lua_State *L, const char *Name, lua_CFunction
 /* Public registration */
 
 LUAMOD_API void Vector_Register(lua_State *L) {
-    Vector_RegisterMetatable(L, VECTOR2_METATABLE, Vector2_Index, Vector2_NewIndex, Vector2_Add, Vector2_Mult, Vector2_Div, Vector2_Sub, Vector2_Unm, Vector2_Eq, Vector2_ToString);
+    Vector_RegisterMetatable(L, VECTOR2_METATABLE,  Vector2_Index, Vector2_NewIndex, Vector2_Add, Vector2_Mult, Vector2_Div, Vector2_Sub, Vector2_Unm, Vector2_Eq, Vector2_ToString);
     Vector_RegisterMetatable(L, VECTOR3_METATABLE, Vector3_Index, Vector3_NewIndex, Vector3_Add, Vector3_Mult, Vector3_Div, Vector3_Sub, Vector3_Unm, Vector3_Eq, Vector3_ToString);
     Vector_RegisterLibrary(L, "Vector2", Vector2_New);
     Vector_RegisterLibrary(L, "Vector3", Vector3_New);

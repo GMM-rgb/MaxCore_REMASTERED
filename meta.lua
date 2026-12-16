@@ -41,6 +41,14 @@ function os.native_execute(command, options) end
 ---@return T[] # The same array table, reversed.
 function table.reverse(t) end
 
+---Finds an element in the table and returns the index.
+---@nodiscard
+---@generic T
+---@param t T[]
+---@param v any
+---@return integer
+function table.find(t, v) end
+
 ---Execute a command using the legacy system command interface.
 ---Deprecated: use `os.native_execute()` instead for configurable native process execution.
 ---@deprecated Use os.native_execute() instead.

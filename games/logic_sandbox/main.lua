@@ -15,17 +15,12 @@ _ENV.LogicInstancing = require("games.logic_sandbox.modules.logic_instancer")
 _ENV.MenuHandler = require("games.logic_sandbox.modules.menu_configure")
 local events = { running = EngineCore.Event.new("running-status-check") }
 local StableAliasingQaulity = WindowService:GetMaxAliasingQuality()
-local AliasingQaulity = window:SetAliasingQuality("2d", StableAliasingQaulity)
+local FlatAliasingQaulity = window:SetAliasingQuality("2d", StableAliasingQaulity)
+local PerspectiveAliasingQaulity = window:SetAliasingQuality("3d", StableAliasingQaulity)
 EngineCore.ColorPrint("SUCCESS", window:GetRenderer().description)
 window:SetIcon({ default = true }, ProgramIconSource:GetPath())
 window:SetPosition(wpos.x, wpos.y); window:SetFullscreen(true)
 local pworld = assert(window:CreatePhysicsWorld())
-local cube = window:CreateCube(0, 0, 0)
-window:BindPhysics(cube)
-cube.Wireframe = "solid"
-
-window:CreateCube(0, -0.5, 0)
-
 local cam = window:CreateCamera(0, 0, -1, 70, 0.1, 100)
 window:SetActiveCamera(assert(cam))
 
@@ -39,6 +34,8 @@ events.running:Connect(function(ok)
         RunnerService:Destroy()
     end
 end)
+
+
 
 RunnerService.Heartbeat:Connect(function(dt)
     wdx, wdy = window:GetDimensions()
@@ -56,6 +53,8 @@ RunnerService.RenderStepped:Connect(function(dt, wait)
     local mx, my = window:GetMousePosition()
     if not (mx and my) then return end
     local mpos = Vector2.new(mx, my)
+
+    print(mpos)
 end, { whenRunning = "replace", yieldable = true })
 
 RunnerService:KeepAlive()

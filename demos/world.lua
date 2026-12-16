@@ -7,7 +7,7 @@ local InputService = EngineCore:LoadService("InputService")
 local <const> GameWindow = GraphicService:CreateWindow("my world", 1680, 1080, { renderer = "auto" })
 assert(GameWindow, "game window failed to be instanced, insufficent perms!")
 assert(RuntimeService:HasNative(), "native runtime scheduler is not available!")
-local HalfDimensions = Vector2.new(GraphicService:GetDisplayResolution()) / 2
+local HalfDimensions = (Vector2.new(GraphicService:GetDisplayResolution()) / 2):Ceil()
 GameWindow:SetDimensions(HalfDimensions.x, HalfDimensions.y) -- adjust to the device on the fly.
 local ToolbarBorder = EngineCore.PseudoStylesClass.new("border", 150, 150, 150, 3)
 local ToolbarRound = EngineCore.PseudoStylesClass.new("corner", 8)
@@ -61,24 +61,24 @@ local BackpackIconId, BackpackWidth, BackpackHeight = GameWindow:LoadImage("./re
 assert(type(BackpackWidth) == "number", "image failed to load:" .. tostring(BackpackWidth))
 assert(type(BackpackHeight) == "number", "image height failed to load")
 
--- local TestCube = GameWindow:CreateCube(2.5, 2, -2.5, 0.5)
--- local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
--- local ShapeBox = Vector3.new(TestCube:GetScale()) / 2
--- TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
--- TestCubeHull:SetOrientation(math.rad(45), 2, 2, 0)
--- TestCubeHull:SetCollidesWith(GraphicService.PhysicsGroups.Default)
--- TestCube:SetFillMode("solid")
+local TestCube = GameWindow:CreateCube(2.5, 2, -2.5, 0.5)
+local TestCubeHull = assert(GameWindow:BindPhysics(TestCube))
+local ShapeBox = Vector3.new(TestCube:GetScale()) / 2
+TestCubeHull:SetShapeBox(ShapeBox.X, ShapeBox.Y, ShapeBox.Z)
+TestCubeHull:SetOrientation(math.rad(45), 2, 2, 0)
+TestCubeHull:SetCollidesWith(GraphicService.PhysicsGroups.Default)
+TestCube:SetFillMode("solid")
 
--- InputService:BindAction("force-cube", "g", function(_, state, _)
---     if state == "Pressed" then TestCubeHull:ApplyImpulse(0, 10, 0) end
--- end)
+InputService:BindAction("force-cube", "g", function(_, state, _)
+    if state == "Pressed" then TestCubeHull:ApplyImpulse(0, 10, 0) end
+end)
 
--- local PseudoStyles <const> = EngineCore.PseudoStylesClass
--- local WoodPlankPath = StorageService:GetFile("../resources/textures/wood_planks.png"):GetPath()
--- local WoodPlanksImageId = assert(GameWindow:LoadImage(WoodPlankPath))
--- local WoodPlanksImage = GameWindow:CreateImageObject(WoodPlanksImageId)
--- local TextureStyle = PseudoStyles.new("texture", WoodPlanksImage.ImageId, PseudoStyles.Face.Bottom)
--- WoodPlanksImage.Visible, TestCube = false, TestCube:ApplyStyle(TextureStyle)
+local PseudoStyles <const> = EngineCore.PseudoStylesClass
+local WoodPlankPath = StorageService:GetFile("../resources/textures/wood_planks.png"):GetPath()
+local WoodPlanksImageId = assert(GameWindow:LoadImage(WoodPlankPath))
+local WoodPlanksImage = GameWindow:CreateImageObject(WoodPlanksImageId)
+local TextureStyle = PseudoStyles.new("texture", WoodPlanksImage.ImageId, PseudoStyles.Face.All)
+WoodPlanksImage.Visible, TestCube = false, TestCube:ApplyStyle(TextureStyle)
 
 Terrain:SetVertices({
     { 0, 0,  0 }, -- Vertex 1

@@ -433,6 +433,30 @@ static int sort (lua_State *L) {
   return 0;
 }
 
+
+static int tfind (lua_State *L) {
+  luaL_checktype(L, 1, LUA_TTABLE);
+  luaL_checkany(L, 2);
+
+  lua_Integer len = (lua_Integer)lua_rawlen(L, 1); /* uses a long integer for compatibility */
+  
+  for (lua_Integer i = 0; i < len; ++i) {
+    lua_geti(L, 1, i);
+
+    if (lua_rawequal(L, -1, 2)) {
+      lua_pop(L, 1);
+      lua_pushinteger(L, i);
+      return 1;
+    }
+
+    lua_pop(L, 1);
+  }
+
+  lua_pushnil(L); /* not found? push a nil */
+  return 1; /* amount of return values */
+}
+
+
 /* }====================================================== */
 
 
@@ -444,6 +468,7 @@ static const luaL_Reg tab_funcs[] = {
   {"unpack", tunpack},
   {"remove", tremove},
   {"reverse", treverse},
+  {"find", tfind},
   {"move", tmove},
   {"sort", sort},
   {NULL, NULL}
