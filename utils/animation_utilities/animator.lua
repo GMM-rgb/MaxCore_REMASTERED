@@ -8,7 +8,7 @@ InstanceTyper.SetType(AnimatorModule, "AnimatorUtility")
 
 ---@class AnimationInfo
 ---@field speed number
----@field props string[]
+---@field props table<string>
 ---@field style TweenStyles
 
 ---@type table<integer, fun(u: number): number>
@@ -55,9 +55,15 @@ function AnimatorModule.AnimationInfo(duration, properties, style, object)
     local info = {}
 
     for key, _ in next, getmetatable(GameObjectModule.GameObject.new()) --[=[@as { string: any }]=] do
-        if table.find(key) and getmetatable(object)[key] ~= nil then
-            
-        end
+        if table.find(key) and getmetatable(object)[key] ~= nil then table.insert(info["props"], key) end
+    end
+
+    if type(duration) == "number" then
+        info["speed"] = duration
+    end
+
+    if AnimatorModule.TweenStyles[style] then
+        info["style"] = style
     end
 
     return info --- @as AnimationInfo
