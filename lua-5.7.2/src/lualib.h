@@ -21,6 +21,8 @@ LUAMOD_API int (luaopen_base) (lua_State *L);
 #define LUA_LOADLIBK	(LUA_GLIBK << 1)
 LUAMOD_API int (luaopen_package) (lua_State *L);
 
+#define LUA_MONITORLIBNAME  "monitor"
+LUAMOD_API int (luaopen_monitor) (lua_State *L);
 
 #define LUA_COLIBNAME	"coroutine"
 #define LUA_COLIBK	(LUA_LOADLIBK << 1)
