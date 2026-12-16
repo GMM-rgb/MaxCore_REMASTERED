@@ -64,6 +64,12 @@ function string.split(str, delimiter) end
 ---@type string
 _G.VERSION = string.char(0)
 
+---@alias ProgramTarget string|integer
+---@class monitorlib
+---@field get_args fun(target: ProgramTarget): table
+---@field is_alive fun(target: ProgramTarget): boolean
+_G.monitor = {}
+
 ----------------------------------------------------------------
 -- Vector (Generic Base)
 ----------------------------------------------------------------
