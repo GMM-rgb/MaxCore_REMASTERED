@@ -138,6 +138,13 @@ static int Vector3_Unm(lua_State *L) {
 
 static int Vector2_Eq(lua_State *L) {
     MaxCoreVector *A = Vector_Check(L, 1, VECTOR2_METATABLE);
+
+    if (lua_isnumber(L, 2)) {
+        double B = lua_tonumber(L, 2);
+        lua_pushboolean(L, A->x == B && A->y == B);
+        return 1;
+    }
+
     MaxCoreVector *B = Vector_Check(L, 2, VECTOR2_METATABLE);
     lua_pushboolean(L, A->x == B->x && A->y == B->y);
     return 1;
@@ -145,6 +152,13 @@ static int Vector2_Eq(lua_State *L) {
 
 static int Vector3_Eq(lua_State *L) {
     MaxCoreVector *A = Vector_Check(L, 1, VECTOR3_METATABLE);
+
+    if (lua_isnumber(L, 2)) {
+        double B = lua_tonumber(L, 2);
+        lua_pushboolean(L, A->x == B && A->y == B && A->z == B);
+        return 1;
+    }
+
     MaxCoreVector *B = Vector_Check(L, 2, VECTOR3_METATABLE);
     lua_pushboolean(L, A->x == B->x && A->y == B->y && A->z == B->z);
     return 1;
