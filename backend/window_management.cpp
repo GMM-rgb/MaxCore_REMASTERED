@@ -2827,28 +2827,28 @@ static int window_get_position(lua_State* L) {
     }
     NativeWindow* win = it->second;
 
-#if defined(_WIN32) || defined(_WIN64)
-    RECT rect{};
-    GetWindowRect(win->platform.hwnd, &rect);
-    lua_pushinteger(L, rect.left);
-    lua_pushinteger(L, rect.top);
-    return 2;
-#elif defined(__APPLE__)
-    CGRect frame = msgSend<CGRect>(win->platform.window, sel_registerName("frame"));
-    lua_pushinteger(L, (int)frame.origin.x);
-    lua_pushinteger(L, (int)frame.origin.y);
-    return 2;
-#else
-    XWindowAttributes attrs{};
-    XGetWindowAttributes(win->platform.display, win->platform.window, &attrs);
-    int screen = DefaultScreen(win->platform.display);
-    int x = 0, y = 0;
-    Window child;
-    XTranslateCoordinates(win->platform.display, win->platform.window, RootWindow(win->platform.display, screen), 0, 0, &x, &y, &child);
-    lua_pushinteger(L, x);
-    lua_pushinteger(L, y);
-    return 2;
-#endif
+    #if defined(_WIN32) || defined(_WIN64)
+        RECT rect{};
+        GetWindowRect(win->platform.hwnd, &rect);
+        lua_pushinteger(L, rect.left);
+        lua_pushinteger(L, rect.top);
+        return 2;
+    #elif defined(__APPLE__)
+        CGRect frame = msgSend<CGRect>(win->platform.window, sel_registerName("frame"));
+        lua_pushinteger(L, (int)frame.origin.x);
+        lua_pushinteger(L, (int)frame.origin.y);
+        return 2;
+    #else
+        XWindowAttributes attrs{};
+        XGetWindowAttributes(win->platform.display, win->platform.window, &attrs);
+        int screen = DefaultScreen(win->platform.display);
+        int x = 0, y = 0;
+        Window child;
+        XTranslateCoordinates(win->platform.display, win->platform.window, RootWindow(win->platform.display, screen), 0, 0, &x, &y, &child);
+        lua_pushinteger(L, x);
+        lua_pushinteger(L, y);
+        return 2;
+    #endif
 }
 
 static int window_set_position(lua_State* L) {

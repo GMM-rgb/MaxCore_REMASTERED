@@ -67,7 +67,7 @@ _G.VERSION = string.char(0)
 ---@alias ProgramTarget string|integer
 ---@class monitorlib
 ---@field get_args fun(target: ProgramTarget): table
----@field is_alive fun(target: ProgramTarget): boolean
+---@field is_alive fun(target: integer): boolean
 _G.monitor = {}
 
 ----------------------------------------------------------------
