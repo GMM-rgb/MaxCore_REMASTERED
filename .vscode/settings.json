@@ -21,4 +21,9 @@
     // "cmake.cmakePath": "/opt/homebrew/bin/cmake",
     "Lua.completion.autoRequire": false,
     "C_Cpp.default.compilerPath": "C:/Users/6041464/_C_/bin/g++.exe",
+
+    "files.associations": {
+        "*.luax": "lua",
+        "*.mlua": "maxlua"
+    }
 }

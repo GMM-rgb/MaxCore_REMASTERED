@@ -3,7 +3,7 @@ _G.StorageService = EngineCore:LoadService("StorageService")
 _G.RunnerService = EngineCore:LoadService("RunnerService")
 _G.InputService = EngineCore:LoadService("InputService")
 local random = EngineCore.RandomClass.new()
-local OperatingSystem = EngineCore.PlatformUtils.get_os_name()
+local OperatingSystem = EngineCore.PlatformUtils.get_os()
 local __root = OperatingSystem == "Windows" and "C:/" or "/" -- others are Linux based
 local __dir <const> = StorageService:GetBaseDirectory() or __root
 local ProgramIconSource = StorageService:GetFile("../../resources/logic_sandbox_icon.png")
@@ -34,8 +34,6 @@ events.running:Connect(function(ok)
         RunnerService:Destroy()
     end
 end)
-
-
 
 RunnerService.Heartbeat:Connect(function(dt)
     wdx, wdy = window:GetDimensions()

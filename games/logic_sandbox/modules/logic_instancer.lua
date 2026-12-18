@@ -19,6 +19,12 @@ function LogicInstancer.CreateLogicPanel(winid, x, y)
         end
     end)
 
+    local PanelModel = WindowObject:CreateMesh()
+
+    PanelModel.Vertices = {
+        { 0, 0, 0 }, {}
+    }
+
     return self, panel
 end
 
