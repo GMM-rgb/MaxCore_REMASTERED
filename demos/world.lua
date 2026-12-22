@@ -232,6 +232,15 @@ local InterfaceConnection, InterfaceJob = RuntimeService.RenderStepped:Connect(f
 
     ControlsText:SetPosition(Vector2.new(finalX, finalY))
 
+    -- local paddingX, paddingY = 15, 15
+    -- local baseWidth, baseHeight = GameWindow:MeasureText(ControlsText.Text, { font = CambiraFont })
+
+    -- print("Window dimensions:", wdx, wdy)
+    -- print("Measured text:", baseWidth, baseHeight)
+    -- print("Measured text x10:", baseWidth * 10, baseHeight * 10)
+
+    -- ControlsText:SetPosition(Vector2.new(paddingX, paddingY))
+
     GameWindow:RenderScene2D()
     GameWindow:RenderScene3D()
     update_toolbar_position()

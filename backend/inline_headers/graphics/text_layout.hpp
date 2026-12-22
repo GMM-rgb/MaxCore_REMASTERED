@@ -69,6 +69,7 @@ struct Layout {
     float lineHeight = 0, ascent = 0;
 };
 
+
 inline Layout Measure(Ttf::Font& font, const std::string& textIn, const Options& opt) {
     Layout out;
     const std::string text = textIn.size() > kMaxTextBytes ? textIn.substr(0, kMaxTextBytes) : textIn;
@@ -76,7 +77,6 @@ inline Layout Measure(Ttf::Font& font, const std::string& textIn, const Options&
     out.lineHeight = std::max(1.0f, m.lineHeight * opt.lineSpacing); out.ascent = m.ascent;
     const int spaceGlyph = font.GlyphIndex(' ');
     const float spaceAdv = font.Advance(spaceGlyph, opt.size);
-
     Line line; float pen = 0; int prev = -1;
     // word-wrap bookkeeping: where the current word began on the line
     size_t wordStart = 0; float wordPen = 0; bool inWord = false;

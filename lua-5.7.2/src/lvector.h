@@ -1,5 +1,5 @@
-#ifndef lvector_h
-#define lvector_h
+#ifndef MAXCORE_LVECTOR_H
+#define MAXCORE_LVECTOR_H
 
 #include "lua.h"
 

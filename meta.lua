@@ -78,7 +78,10 @@ _G.monitor = {}
 ---@field Magnitude number
 ---@field Unit T
 ---@field Dot fun(self: T, other: T): number
+---@field Cross fun(self: T, other: T): number|T
 ---@field Ceil fun(self: T): T, ok: boolean
+---@field Floor fun(self: T): T, ok: boolean
+---@field IsUniform fun(self: T, scalar: number): boolean
 
 ----------------------------------------------------------------
 -- Vector2
@@ -114,7 +117,7 @@ Vector2 = {
 ---@field x number
 ---@field y number
 ---@field z number
----@field Cross fun(self: Vector3, other: Vector3): Vector3
+-- -@field Cross fun(self: Vector3, other: Vector3): Vector3
 ---@operator add(Vector3|number): Vector3
 ---@operator sub(Vector3|number): Vector3
 ---@operator div(Vector3|number): Vector3

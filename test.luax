@@ -1,0 +1,2 @@
+local vf = Vector2.new(0, 0)
+print(vf:Cross(Vector2.new(-1, 1)))

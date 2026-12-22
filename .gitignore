@@ -8,3 +8,4 @@ game_engine/audio_cache/*
 TempAudio/*
 other/*
 node_modules/
+noise.luax

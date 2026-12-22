@@ -370,4 +370,6 @@ function SoundService:ClearAudioCache()
     return true
 end
 
+SoundService.SoundObject = SoundObject
+
 return SoundService

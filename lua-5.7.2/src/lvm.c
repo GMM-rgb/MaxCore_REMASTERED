@@ -581,9 +581,23 @@ int luaV_lessequal (lua_State *L, const TValue *l, const TValue *r) {
 */
 int luaV_equalobj (lua_State *L, const TValue *t1, const TValue *t2) {
   const TValue *tm;
-  if (ttype(t1) != ttype(t2))  /* not the same type? */
-    return 0;
-  else if (ttypetag(t1) != ttypetag(t2)) {
+  if (ttype(t1) != ttype(t2)) {  /* not the same type? */
+    if (L == NULL)
+      return 0;
+
+    if (ttisfulluserdata(t1) && ttisnumber(t2))
+      tm = fasttm(L, uvalue(t1)->metatable, TM_EQ);
+    else if (ttisnumber(t1) && ttisfulluserdata(t2))
+      tm = fasttm(L, uvalue(t2)->metatable, TM_EQ);
+    else
+      return 0;
+
+    if (tm == NULL)
+      return 0;
+
+    int tag = luaT_callTMres(L, tm, t1, t2, L->top.p);
+    return !tagisfalse(tag);
+  } else if (ttypetag(t1) != ttypetag(t2)) {
     switch (ttypetag(t1)) {
       case LUA_VNUMINT: {  /* integer == float? */
         /* integer and float can only be equal if float has an integer
@@ -1664,25 +1678,35 @@ void luaV_execute (lua_State *L, CallInfo *ci) {
         vmbreak;
       }
       vmcase(OP_EQK) {
-        StkId ra = RA(i);
-        TValue *rb = KB(i);
-        /* basic types do not use '__eq'; we can use raw equality */
-        int cond = luaV_rawequalobj(s2v(ra), rb);
-        docondjump();
-        vmbreak;
+          StkId ra = RA(i);
+          TValue *rb = KB(i);
+          int cond;
+
+          if (ttisfulluserdata(s2v(ra)) && ttisnumber(rb))
+              Protect(cond = luaV_equalobj(L, s2v(ra), rb));
+          else
+              cond = luaV_rawequalobj(s2v(ra), rb);
+
+          docondjump();
+          vmbreak;
       }
       vmcase(OP_EQI) {
-        StkId ra = RA(i);
-        int cond;
-        int im = GETARG_sB(i);
-        if (ttisinteger(s2v(ra)))
-          cond = (ivalue(s2v(ra)) == im);
-        else if (ttisfloat(s2v(ra)))
-          cond = luai_numeq(fltvalue(s2v(ra)), cast_num(im));
-        else
-          cond = 0;  /* other types cannot be equal to a number */
-        docondjump();
-        vmbreak;
+          StkId ra = RA(i);
+          int cond;
+          int im = GETARG_sB(i);
+          if (ttisinteger(s2v(ra)))
+              cond = (ivalue(s2v(ra)) == im);
+          else if (ttisfloat(s2v(ra)))
+              cond = luai_numeq(fltvalue(s2v(ra)), cast_num(im));
+          else if (ttisfulluserdata(s2v(ra))) {
+              TValue Immediate;
+              setivalue(&Immediate, im);
+              Protect(cond = luaV_equalobj(L, s2v(ra), &Immediate));
+          }
+          else
+              cond = 0;
+          docondjump();
+          vmbreak;
       }
       vmcase(OP_LTI) {
         op_orderI(L, l_lti, luai_numlt, 0, TM_LT);
