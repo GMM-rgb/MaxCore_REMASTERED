@@ -1282,6 +1282,30 @@ lua-5.7.2/src/maxcore_bootstrap.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/lua_runner.dir/build.make CMakeFiles/lua_runner.dir/lua-5.7.2/src/maxcore_bootstrap.c.s
 .PHONY : lua-5.7.2/src/maxcore_bootstrap.c.s
 
+lua-5.7.2/src/monitor.o: lua-5.7.2/src/monitor.c.o
+.PHONY : lua-5.7.2/src/monitor.o
+
+# target to build an object file
+lua-5.7.2/src/monitor.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/lua_shared.dir/build.make CMakeFiles/lua_shared.dir/lua-5.7.2/src/monitor.c.o
+.PHONY : lua-5.7.2/src/monitor.c.o
+
+lua-5.7.2/src/monitor.i: lua-5.7.2/src/monitor.c.i
+.PHONY : lua-5.7.2/src/monitor.i
+
+# target to preprocess a source file
+lua-5.7.2/src/monitor.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/lua_shared.dir/build.make CMakeFiles/lua_shared.dir/lua-5.7.2/src/monitor.c.i
+.PHONY : lua-5.7.2/src/monitor.c.i
+
+lua-5.7.2/src/monitor.s: lua-5.7.2/src/monitor.c.s
+.PHONY : lua-5.7.2/src/monitor.s
+
+# target to generate assembly for a file
+lua-5.7.2/src/monitor.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/lua_shared.dir/build.make CMakeFiles/lua_shared.dir/lua-5.7.2/src/monitor.c.s
+.PHONY : lua-5.7.2/src/monitor.c.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -1429,6 +1453,9 @@ help:
 	@echo "... lua-5.7.2/src/maxcore_bootstrap.o"
 	@echo "... lua-5.7.2/src/maxcore_bootstrap.i"
 	@echo "... lua-5.7.2/src/maxcore_bootstrap.s"
+	@echo "... lua-5.7.2/src/monitor.o"
+	@echo "... lua-5.7.2/src/monitor.i"
+	@echo "... lua-5.7.2/src/monitor.s"
 .PHONY : help
 
 

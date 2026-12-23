@@ -5378,6 +5378,62 @@ static int module_resource_counts(lua_State* L) {
 // its windows and GPU objects instead of leaving them to the driver.
 static int module_gc(lua_State*) { ReleaseEverything(); return 0; }
 
+static const char* classify_object_name(const char* name) {
+    // Multi-word tokens first so "texture_set" beats shorter matches
+    if (std::strstr(name, "texture_set") != nullptr) {
+        return "TextureSetObject";
+    }
+
+    struct TokenRule {
+        const char* token;
+        const char* object_name;
+    };
+
+    static const TokenRule kTokenRules[] = {
+        {"window",  "WindowObject"},
+        {"image",   "ImageObject"},
+        {"font",    "FontObject"},
+        {"camera",  "CameraObject"},
+        {"light",   "LightObject"},
+        {"cube",    "CubeObject"},
+        {"mesh",    "MeshObject"},
+        {"rect",    "RectObject"},
+        {"line",    "LineObject"},
+        {"circle",  "CircleObject"},
+        {"polygon", "PolygonObject"},
+        {"text",    "TextObject"},
+    };
+
+    // Walk underscore-delimited tokens in `name`
+    const char* p = name;
+    while (*p != '\0') {
+        const char* end = std::strchr(p, '_');
+        const size_t len = (end != nullptr) ? static_cast<size_t>(end - p) : std::strlen(p);
+
+        for (const TokenRule& rule : kTokenRules) {
+            if (std::strlen(rule.token) == len && std::strncmp(p, rule.token, len) == 0) {
+                return rule.object_name;
+            }
+        }
+
+        if (end == nullptr) {
+            break;
+        }
+        p = end + 1;
+    }
+
+    return nullptr;
+}
+
+static bool contains_cstr(const std::vector<const char*>& list, const char* target) {
+    for (const char* item : list) {
+        if (std::strcmp(item, target) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 extern "C" EXPORT_FN int luaopen_window_management(lua_State* L) {
     static const luaL_Reg WindowManagement[] = {
         {"create_window", window_create},
@@ -5465,12 +5521,27 @@ extern "C" EXPORT_FN int luaopen_window_management(lua_State* L) {
         {nullptr, nullptr}
     };
     
-    luaL_newlib(L, WindowManagement);
-    // A metatable whose __gc runs when the Lua state closes, so windows and GPU objects are freed even if the program
-    // never calls cleanup(). (Lua calls __gc on every object still alive at lua_close.)
-    lua_newtable(L);
+    luaL_newlib(L, WindowManagement);  // stack: [mod]
+
+    std::vector<const char*> global_objects;
+    for (size_t i = 0; WindowManagement[i].name != nullptr; ++i) {
+        const char* obj = classify_object_name(WindowManagement[i].name);
+        if (obj != nullptr && !contains_cstr(global_objects, obj)) {
+            global_objects.push_back(obj);
+        }
+    }
+
+    lua_createtable(L, static_cast<int>(global_objects.size()), 0);  // stack: [mod, GlobalObjects]
+    for (size_t i = 0; i < global_objects.size(); ++i) {
+        lua_pushstring(L, global_objects[i]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1);
+    }
+    lua_setfield(L, -2, "ObjectTypes");  // stack: [mod]
+
+    lua_newtable(L);                       // stack: [mod, mt]
     lua_pushcfunction(L, module_gc);
     lua_setfield(L, -2, "__gc");
-    lua_setmetatable(L, -2);
+    lua_setmetatable(L, -2);               // stack: [mod]
+
     return 1;
 }

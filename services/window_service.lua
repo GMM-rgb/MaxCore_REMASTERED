@@ -164,7 +164,7 @@ local PhysicsModule = require("sub_modules.physics_object")
 ---@field get_active_light fun(winId: integer): integer?
 ---@field swap_buffers fun(id: integer): nil
 ---@field destroy fun(id: integer): nil
-
+---@field ObjectTypes string[]
 
 ---@type boolean, NativeWindowInterface|string
 local native_ok, window_interface = pcall(require, "window_management")
@@ -424,8 +424,8 @@ local defaultIconPaths = nil
 ---@field private _height integer
 ---@field private _isOpen boolean
 ---@field private _rendererNote string?
----@field private _objects2D table<integer, GameObject> Rect/Circle/Line/Text/Polygon/Image -- raw screen-space, camera never applied (see Graphics native draw_* calls)
----@field private _objects3D table<integer, GameObject> Cube/Mesh -- projected through the active camera every frame
+---@field public _objects2D table<integer, GameObject> Rect/Circle/Line/Text/Polygon/Image -- raw screen-space, camera never applied (see Graphics native draw_* calls)
+---@field public _objects3D table<integer, GameObject> Cube/Mesh -- projected through the active camera every frame
 ---@field private _activeCamera CameraObject?
 ---@field private _activeLight LightObject?
 ---@field private _physicsWorld PhysicsWorld?
@@ -437,6 +437,7 @@ InstanceTyping.SetType(WindowObject, "WindowObject")
 ---@class WindowService
 ---@field public _windows table<integer, WindowObject>
 ---@field private _activeWindow WindowObject?
+---@field public objectTypes string[]
 local WindowService = {}
 WindowService.__index = WindowService
 InstanceTyping.SetType(WindowService, "WindowService")
@@ -1845,6 +1846,7 @@ function WindowService.new()
     local self = setmetatable({}, WindowService)
     self._windows = {}
     self._activeWindow = nil
+    self.objectTypes = window_interface.ObjectTypes
     return self
 end
 

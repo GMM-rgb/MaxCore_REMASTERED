@@ -60,12 +60,10 @@ local LUA_BUILTINS = {
 
 ---@class MaxCore : LoadServiceFunction
 ---@field PlatformUtils NativePlatformInterface
----@field PlayerDataModel PlayerDataModel
 ---@field wait fun(duration: number | integer)
 ---@field ColorPrint fun(level: LogLevel, ...: any?)
 ---@field Load fun(self: MaxCore)
 ---@field sleep fun(time: number)
----@field Instance InstanceBuilder
 ---@field PseudoStylesClass PseudoStylesModule
 ---@field InstanceType InstanceType
 ---@field RandomClass RandomClass
@@ -81,8 +79,6 @@ local LUA_BUILTINS = {
 local env = _ENV or _G
 local isDeveloper = false
 local isDebugMode <const> = false
-local PlayerManager = require("utils.player_managment.players")
-local InstanceBuilding = require("utils.instance_creator.instancer")
 local RandomDataModel = require("utils.instance_creator.random")
 local PseudoModule = require("services.sub_modules.pseudo_styles") --- @diagnostic disable-line
 local InstanceType = require("instance_type")
@@ -596,12 +592,10 @@ local function call(_, env)
         lenum = lenum,
         sleep = sleep,
         ColorPrint = ColorPrint,
-        Instance = InstanceBuilding,
         RandomClass = RandomDataModel.Random,
         PseudoClass = RandomDataModel.Pseudo,
         PseudoStylesClass = PseudoModule,
         NoiseClass = RandomDataModel.Noise,
-        PlayerDataModel = PlayerManager,
         PlatformUtils = PlatformModule,
         _env = env and env or nil,
         
@@ -639,6 +633,4 @@ local function call(_, env)
     return i
 end
 
-InstanceBuilding.ImportCoreLibrary(call())
-_, PlayerManager.core = xpcall(call, error)
 return { call = call };

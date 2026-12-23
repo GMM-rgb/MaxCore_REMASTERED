@@ -1,2 +1,31 @@
-local vf = Vector2.new(0, 0)
-print(vf:Cross(Vector2.new(-1, 1)))
+local WindowService <const> = EngineCore:LoadService "WindowService"
+local RunnerService <const> = EngineCore:LoadService "RunnerService"
+local AnimationModule = require "utils.animation_utilities.animator"
+local ViewportWindow = WindowService:CreateWindow(nil, nil, nil, { renderer = "auto" })
+local game = setmetatable({}, { _ENV, EngineCore })
+
+local function initialize_game_model()
+    game.viewport = WindowService:GetWindow()
+end
+
+xpcall(function(...)
+    initialize_game_model()
+    local ok = Vector2.new(1, 1)
+    
+    for _, key in pairs(WindowService.objectTypes) do
+        RunnerService._log(key)
+    end
+
+    EngineCore.ColorPrint("DEBUG", RunnerService._native)
+end, RunnerService._log)
+
+RunnerService.RenderStepped:Connect(function(dt)
+    if not game.viewport:IsRunning() then
+        RunnerService:Destroy()
+    else
+        game.viewport:SwapBuffers()
+        game.viewport:RenderAll()
+    end
+end)
+
+RunnerService:KeepAlive()
