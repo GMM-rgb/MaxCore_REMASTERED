@@ -15,6 +15,13 @@ typedef struct MaxCoreVector {
     lua_Number z;
 } MaxCoreVector;
 
+typedef struct MaxCoreRegion {
+    MaxCoreVector min;
+    MaxCoreVector max;
+    MaxCoreVector Position;
+    MaxCoreVector *Size;
+} MaxCoreRegion;
+
 /* Register Vector2 and Vector3 into the Lua state. */
 LUAMOD_API void Vector_Register(lua_State *L);
 

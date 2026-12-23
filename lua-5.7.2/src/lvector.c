@@ -1,18 +1,20 @@
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "lua.h"
 #include "lauxlib.h"
 #include "lvector.h"
 
 #define VECTOR2_METATABLE "MaxCore.Vector2"
 #define VECTOR3_METATABLE "MaxCore.Vector3"
+#define REGION3_METATABLE "MaxCore.Region3"
 
 typedef enum VectorOperation {
-    VECTOR_ADD=0,
-    VECTOR_SUB=1,
-    VECTOR_DIV=3,
-    VECTOR_MULT=2,
+    VECTOR_ADD = 0,
+    VECTOR_SUB = 1,
+    VECTOR_MULT = 2,
+    VECTOR_DIV = 3,
 } VectorOperation;
 
 /* Internal helpers */
@@ -49,6 +51,16 @@ static MaxCoreVector *Vector_Push(lua_State *L, const char *Metatable, lua_Numbe
     return Result;
 }
 
+static MaxCoreRegion *Region_Push(lua_State *L, MaxCoreVector min, MaxCoreVector max, MaxCoreVector *Size, MaxCoreVector Position) {
+    MaxCoreRegion *R = (MaxCoreRegion *)lua_newuserdatauv(L, sizeof(MaxCoreRegion), 0);
+    R->min = min;
+    R->max = max;
+    R->Position = Position;
+    R->Size = Size;
+    luaL_setmetatable(L, REGION3_METATABLE);
+    return R;
+}
+
 static int MaxCore_IndexMetatable(lua_State *L, int ObjIndex, const char *Key) {
     if (luaL_getmetafield(L, ObjIndex, Key) == LUA_TNIL) {
         lua_pushnil(L);
@@ -64,9 +76,12 @@ static void Vector_ReadOperand(
     const char *Metatable,
     lua_Number *X,
     lua_Number *Y,
-    lua_Number *Z
+    lua_Number *Z,
+    const int useState, /* Everything after only used when this is OFF. */
+    lua_Number Scaler,
+    MaxCoreVector *V
 ) {
-    MaxCoreVector *V = (MaxCoreVector *)luaL_testudata(L, Index, Metatable);
+    V = useState ? (MaxCoreVector *)luaL_testudata(L, Index, Metatable) : V;
 
     if (V) {
         *X = V->x;
@@ -76,32 +91,33 @@ static void Vector_ReadOperand(
     }
 
     /* Reject vectors with incompatible dimensions. */
-    if (luaL_testudata(L, Index, VECTOR2_METATABLE) ||
-        luaL_testudata(L, Index, VECTOR3_METATABLE)) {
+    if (useState &&
+        (luaL_testudata(L, Index, VECTOR2_METATABLE) ||
+         luaL_testudata(L, Index, VECTOR3_METATABLE))) {
         luaL_argerror(L, Index, "incompatible vector dimensions");
     }
 
     /* A standalone number is broadcast to every component. */
-    lua_Number Scalar = luaL_checknumber(L, Index);
+    lua_Number Scalar = useState ? luaL_checknumber(L, Index) : Scaler;
 
     *X = Scalar;
     *Y = Scalar;
     *Z = Scalar;
 }
 
-static int Vector_Operate(
+static MaxCoreVector *Vector_Operate_Wrapper(
     lua_State *L,
-    const char *Metatable,
     VectorOperation Operation,
-    int Dimensions
+    const char *M,
+    int Dimensions,
+    double AX,
+    double AY,
+    double AZ,
+    double BX,
+    double BY,
+    double BZ
 ) {
-    lua_Number AX, AY, AZ;
-    lua_Number BX, BY, BZ;
-
-    Vector_ReadOperand(L, 1, Metatable, &AX, &AY, &AZ);
-    Vector_ReadOperand(L, 2, Metatable, &BX, &BY, &BZ);
-
-    lua_Number X, Y, Z = 0;
+    lua_Number X = 0, Y = 0, Z = 0;
 
     switch (Operation) {
         case VECTOR_ADD:
@@ -129,10 +145,26 @@ static int Vector_Operate(
             break;
 
         default:
-            return luaL_error(L, "unknown vector operation");
+            luaL_error(L, "unknown vector operation");
+            return NULL;
     }
 
-    Vector_Push(L, Metatable, X, Y, Z);
+    return Vector_Push(L, M, X, Y, Z);
+}
+
+static int Vector_Operate(
+    lua_State *L,
+    const char *Metatable,
+    VectorOperation Operation,
+    int Dimensions
+) {
+    lua_Number AX = 0, AY = 0, AZ = 0;
+    lua_Number BX = 0, BY = 0, BZ = 0;
+
+    Vector_ReadOperand(L, 1, Metatable, &AX, &AY, &AZ, 1, 0, NULL);
+    Vector_ReadOperand(L, 2, Metatable, &BX, &BY, &BZ, 1, 0, NULL);
+
+    Vector_Operate_Wrapper(L, Operation, Metatable, Dimensions, AX, AY, AZ, BX, BY, BZ);
     return 1;
 }
 
@@ -161,12 +193,6 @@ static int Vector3_Unm(lua_State *L) {
 
 /* Equality */
 
-/*
-** Both Vector2 and Vector3 use this exact same __eq function.
-** Different vector dimensions are never considered equal.
-**
-** Numeric comparisons are supported by the modified Lua VM.
-*/
 static int Vector_Eq(lua_State *L) {
     int DimensionsA = 0;
     int DimensionsB = 0;
@@ -311,6 +337,39 @@ static lua_Number Vector_FloorNumber(lua_Number Value) {
     return (lua_Number)floor((double)Value);
 }
 
+static MaxCoreRegion *Region_ExpandGrid(lua_State *L, unsigned int resolution) {
+    if (resolution == 0) {
+        luaL_error(L, "resolution must be a positive number");
+    }
+
+    MaxCoreRegion *self = (MaxCoreRegion *)luaL_checkudata(L, 1, REGION3_METATABLE);
+    MaxCoreVector center = self->Position;
+
+    MaxCoreVector *half = Vector_Operate_Wrapper(
+        L, VECTOR_MULT, VECTOR3_METATABLE, 3,
+        self->Size ? self->Size->x : 0,
+        self->Size ? self->Size->y : 0,
+        self->Size ? self->Size->z : 0,
+        0.5, 0.5, 0.5
+    );
+
+    MaxCoreVector *nmin = Vector_Push(
+        L, VECTOR3_METATABLE,
+        floor((center.x - half->x) / resolution) * resolution,
+        floor((center.y - half->y) / resolution) * resolution,
+        floor((center.z - half->z) / resolution) * resolution
+    );
+
+    MaxCoreVector *nmax = Vector_Push(
+        L, VECTOR3_METATABLE,
+        ceil((center.x + half->x) / resolution) * resolution,
+        ceil((center.y + half->y) / resolution) * resolution,
+        ceil((center.z + half->z) / resolution) * resolution
+    );
+
+    return Region_Push(L, *nmin, *nmax, self->Size, self->Position);
+}
+
 static int Vector_ApplyMath(lua_State *L, VectorMathFunction Operation) {
     int Dimensions = 0;
     MaxCoreVector *V = Vector_Test(L, 1, &Dimensions);
@@ -337,20 +396,6 @@ static int Vector_Ceil(lua_State *L) {
 static int Vector_Floor(lua_State *L) {
     return Vector_ApplyMath(L, Vector_FloorNumber);
 }
-
-// static int Vector2_Ceil(lua_State *L) {
-//     MaxCoreVector *VectorValue = Vector_Check(L, 1, VECTOR2_METATABLE);
-//     Vector_Push(L, VECTOR2_METATABLE, ceil(VectorValue->x), ceil(VectorValue->y), 0);
-//     lua_pushboolean(L, 1);
-//     return 2;
-// }
-
-// static int Vector3_Ceil(lua_State *L) {
-//     MaxCoreVector *VectorValue = Vector_Check(L, 1, VECTOR3_METATABLE);
-//     Vector_Push(L, VECTOR3_METATABLE, ceil(VectorValue->x), ceil(VectorValue->y), ceil(VectorValue->z));
-//     lua_pushboolean(L, 1);
-//     return 2;
-// }
 
 /* Property access */
 
@@ -417,14 +462,16 @@ static int Vector3_NewIndex(lua_State *L) {
 /* String conversion */
 
 static int Vector2_ToString(lua_State *L) {
-    MaxCoreVector *V = Vector_Check(L, 1, VECTOR2_METATABLE); char Buffer[128];
+    MaxCoreVector *V = Vector_Check(L, 1, VECTOR2_METATABLE);
+    char Buffer[128];
     snprintf(Buffer, sizeof(Buffer), "Vector2(%g, %g)", (double)V->x, (double)V->y);
     lua_pushstring(L, Buffer);
     return 1;
 }
 
 static int Vector3_ToString(lua_State *L) {
-    MaxCoreVector *V = Vector_Check(L, 1, VECTOR3_METATABLE); char Buffer[128];
+    MaxCoreVector *V = Vector_Check(L, 1, VECTOR3_METATABLE);
+    char Buffer[128];
     snprintf(Buffer, sizeof(Buffer), "Vector3(%g, %g, %g)", (double)V->x, (double)V->y, (double)V->z);
     lua_pushstring(L, Buffer);
     return 1;
@@ -444,6 +491,28 @@ static int Vector3_New(lua_State *L) {
     lua_Number Y = luaL_checknumber(L, 2);
     lua_Number Z = luaL_checknumber(L, 3);
     Vector_Push(L, VECTOR3_METATABLE, X, Y, Z);
+    return 1;
+}
+
+static int Region3_New(lua_State *L) {
+    MaxCoreVector *min = Vector_Check(L, 1, VECTOR3_METATABLE);
+    MaxCoreVector *max = Vector_Check(L, 2, VECTOR3_METATABLE);
+
+    MaxCoreVector *center = Vector_Push(
+        L, VECTOR3_METATABLE,
+        (min->x + max->x) * 0.5,
+        (min->y + max->y) * 0.5,
+        (min->z + max->z) * 0.5
+    );
+
+    MaxCoreVector *size = Vector_Push(
+        L, VECTOR3_METATABLE,
+        max->x - min->x,
+        max->y - min->y,
+        max->z - min->z
+    );
+
+    Region_Push(L, *min, *max, size, *center);
     return 1;
 }
 
@@ -478,10 +547,6 @@ static void Vector_RegisterMetatable(
     lua_pop(L, 1);
 }
 
-/*
-** Copy the exact __eq function object from Vector2 to Vector3.
-** This ensures both vector metatables share the same equality handler.
-*/
 static void Vector_ShareEquality(lua_State *L) {
     luaL_getmetatable(L, VECTOR2_METATABLE);
     lua_getfield(L, -1, "__eq");
