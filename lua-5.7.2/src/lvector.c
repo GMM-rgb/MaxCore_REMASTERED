@@ -459,21 +459,57 @@ static int Vector3_NewIndex(lua_State *L) {
     return 0;
 }
 
+static int Region3_NewIndex(lua_State *L) {
+    MaxCoreRegion *R = (MaxCoreRegion *)luaL_checkudata(L, 1, REGION3_METATABLE);
+    const char *K = luaL_checkstring(L, 2);
+
+    luaL_checkudata(L, 3, VECTOR3_METATABLE);
+
+    if (strcmp(K, "min") == 0) R->min = *Vector_Check(L, 3, VECTOR3_METATABLE);
+    else if (strcmp(K, "max") == 0) R->max = *Vector_Check(L, 3, VECTOR3_METATABLE);
+    else if (strcmp(K, "Position") == 0) R->Position = *Vector_Check(L, 3, VECTOR3_METATABLE);
+    else if (strcmp(K, "Size") == 0) R->Size = Vector_Check(L, 3, VECTOR3_METATABLE);
+
+    return 0;
+}
+
 /* String conversion */
 
-static int Vector2_ToString(lua_State *L) {
-    MaxCoreVector *V = Vector_Check(L, 1, VECTOR2_METATABLE);
-    char Buffer[128];
-    snprintf(Buffer, sizeof(Buffer), "Vector2(%g, %g)", (double)V->x, (double)V->y);
-    lua_pushstring(L, Buffer);
+static const char *Vector_ToString(MaxCoreVector *V, const char *M, unsigned int Dimensions) {
+    static char buf[128];
+    snprintf(buf, sizeof(buf),
+        Dimensions >= 3 ? "Vector%u(%g, %g, %g)" : "Vector%u(%g, %g)",
+        Dimensions, (double)V->x, (double)V->y, (double)V->z);
+    return buf;
+}
+
+// static int Vector2_ToString(lua_State *L) {
+//     const char *metatable = VECTOR2_METATABLE;
+//     MaxCoreVector *V = Vector_Check(L, 1, metatable);
+//     lua_pushstring(L, Vector_ToString(V, metatable, 2));
+//     return 1;
+// }
+
+// static int Vector3_ToString(lua_State *L) {
+//     const char *metatable = VECTOR3_METATABLE;
+//     MaxCoreVector *V = Vector_Check(L, 1, metatable);
+//     lua_pushstring(L, Vector_ToString(V, metatable, 3));
+//     return 1;
+// }
+
+static int Vector_LuaToString(lua_State *L) {
+    const char *metatable = lua_tostring(L, lua_upvalueindex(1));
+    unsigned int dimensions = (unsigned int)lua_tointeger(L, lua_upvalueindex(2));
+
+    MaxCoreVector *V = Vector_Check(L, 1, metatable);
+    const char *S = Vector_ToString(V, metatable, dimensions);
+    lua_pushstring(L, S);
     return 1;
 }
 
-static int Vector3_ToString(lua_State *L) {
-    MaxCoreVector *V = Vector_Check(L, 1, VECTOR3_METATABLE);
-    char Buffer[128];
-    snprintf(Buffer, sizeof(Buffer), "Vector3(%g, %g, %g)", (double)V->x, (double)V->y, (double)V->z);
-    lua_pushstring(L, Buffer);
+static int Region3_ToString(lua_State *L) {
+    MaxCoreRegion *R = (MaxCoreRegion *)luaL_checkudata(L, 1, REGION3_METATABLE);
+    char buf[128]; snprintf(buf, sizeof(buf), "Region3(%s, %s)");
     return 1;
 }
 
@@ -521,6 +557,7 @@ static int Region3_New(lua_State *L) {
 static void Vector_RegisterMetatable(
     lua_State *L,
     const char *Metatable,
+    unsigned int Dimensions,
     lua_CFunction Index,
     lua_CFunction NewIndex,
     lua_CFunction Add,
@@ -542,10 +579,15 @@ static void Vector_RegisterMetatable(
     lua_pushcfunction(L, Div); lua_setfield(L, -2, "__div");
     lua_pushcfunction(L, Unm); lua_setfield(L, -2, "__unm");
     lua_pushcfunction(L, Eq); lua_setfield(L, -2, "__eq");
-    lua_pushcfunction(L, ToString); lua_setfield(L, -2, "__tostring");
+
+    lua_pushstring(L, Metatable);
+    lua_pushinteger(L, (lua_Integer)Dimensions);
+    lua_pushcclosure(L, ToString, 2);
+    lua_setfield(L, -2, "__tostring");
 
     lua_pop(L, 1);
 }
+
 
 static void Vector_ShareEquality(lua_State *L) {
     luaL_getmetatable(L, VECTOR2_METATABLE);
@@ -568,11 +610,12 @@ static void Vector_RegisterLibrary(lua_State *L, const char *Name, lua_CFunction
 /* Public registration */
 
 LUAMOD_API void Vector_Register(lua_State *L) {
-    Vector_RegisterMetatable(L, VECTOR2_METATABLE, Vector2_Index, Vector2_NewIndex, Vector2_Add, Vector2_Mult, Vector2_Div, Vector2_Sub, Vector2_Unm, Vector_Eq, Vector2_ToString);
-    Vector_RegisterMetatable(L, VECTOR3_METATABLE, Vector3_Index, Vector3_NewIndex, Vector3_Add, Vector3_Mult, Vector3_Div, Vector3_Sub, Vector3_Unm, Vector_Eq, Vector3_ToString);
+    Vector_RegisterMetatable(L, VECTOR2_METATABLE, 2, Vector2_Index, Vector2_NewIndex, Vector2_Add, Vector2_Mult, Vector2_Div, Vector2_Sub, Vector2_Unm, Vector_Eq, Vector_LuaToString);
+    Vector_RegisterMetatable(L, VECTOR3_METATABLE, 3, Vector3_Index, Vector3_NewIndex, Vector3_Add, Vector3_Mult, Vector3_Div, Vector3_Sub, Vector3_Unm, Vector_Eq, Vector_LuaToString);
 
     Vector_ShareEquality(L);
 
     Vector_RegisterLibrary(L, "Vector2", Vector2_New);
     Vector_RegisterLibrary(L, "Vector3", Vector3_New);
+    Vector_RegisterLibrary(L, "Region3", Region3_New);
 }
