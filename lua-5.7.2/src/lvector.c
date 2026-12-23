@@ -337,7 +337,7 @@ static lua_Number Vector_FloorNumber(lua_Number Value) {
     return (lua_Number)floor((double)Value);
 }
 
-static MaxCoreRegion *Region_ExpandGrid(lua_State *L, unsigned int resolution) {
+static MaxCoreRegion *Region_ExpandGrid_Internal(lua_State *L, unsigned int resolution) {
     if (resolution == 0) {
         luaL_error(L, "resolution must be a positive number");
     }
@@ -368,6 +368,13 @@ static MaxCoreRegion *Region_ExpandGrid(lua_State *L, unsigned int resolution) {
     );
 
     return Region_Push(L, *nmin, *nmax, self->Size, self->Position);
+}
+
+static int Region_ExpandGrid(lua_State *L) {
+    unsigned int resolution = (unsigned int)luaL_checkinteger(L, 2);
+    if (resolution == 0) return luaL_argerror(L, 2, "resolution must be a positive number");
+    Region_ExpandGrid_Internal(L, resolution);
+    return 1;
 }
 
 static int Vector_ApplyMath(lua_State *L, VectorMathFunction Operation) {
@@ -432,6 +439,46 @@ static int Vector3_Index(lua_State *L) {
     if (strcmp(Key, "IsUniform") == 0) { lua_pushcfunction(L, Vector3_IsUniform); return 1; }
 
     return MaxCore_IndexMetatable(L, 1, Key);
+}
+
+static int Region3_Index(lua_State *L) {
+    MaxCoreRegion *R = (MaxCoreRegion *)luaL_checkudata(L, 1, REGION3_METATABLE);
+    const char *K = luaL_checkstring(L, 2);
+
+    /* Bounds */
+    if (strcmp(K, "Min") == 0 || strcmp(K, "min") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, R->min.x, R->min.y, R->min.z);
+        return 1;
+    }
+
+    if (strcmp(K, "Max") == 0 || strcmp(K, "max") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, R->max.x, R->max.y, R->max.z);
+        return 1;
+    }
+
+    /* Center and dimensions */
+    if (strcmp(K, "Position") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, R->Position.x, R->Position.y, R->Position.z);
+        return 1;
+    }
+
+    if (strcmp(K, "Size") == 0) {
+        if (!R->Size) {
+            lua_pushnil(L);
+            return 1;
+        }
+
+        Vector_Push(L, VECTOR3_METATABLE, R->Size->x, R->Size->y, R->Size->z);
+        return 1;
+    }
+
+    /* Methods */
+    if (strcmp(K, "ExpandGrid") == 0) {
+        lua_pushcfunction(L, Region_ExpandGrid);
+        return 1;
+    }
+
+    return MaxCore_IndexMetatable(L, 1, K);
 }
 
 /* Mutable component assignment */
@@ -587,7 +634,6 @@ static void Vector_RegisterMetatable(
 
     lua_pop(L, 1);
 }
-
 
 static void Vector_ShareEquality(lua_State *L) {
     luaL_getmetatable(L, VECTOR2_METATABLE);
