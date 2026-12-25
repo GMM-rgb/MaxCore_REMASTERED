@@ -11,7 +11,7 @@ end
 xpcall(function(...)
     initialize_game_model()
     local ok = Vector2.new(1, 1)
-    
+
     for _, key in pairs(WindowService.objectTypes) do
         RunnerService._log(key)
     end

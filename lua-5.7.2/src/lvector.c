@@ -555,8 +555,10 @@ static int Vector_LuaToString(lua_State *L) {
 }
 
 static int Region3_ToString(lua_State *L) {
-    MaxCoreRegion *R = (MaxCoreRegion *)luaL_checkudata(L, 1, REGION3_METATABLE);
-    char buf[128]; snprintf(buf, sizeof(buf), "Region3(%s, %s)");
+    MaxCoreRegion *R = (MaxCoreRegion *)luaL_checkudata(L, 1U, REGION3_METATABLE);
+    const char *strmin = Vector_ToString(&R->min, VECTOR3_METATABLE, 3U), *strmax = Vector_ToString(&R->max, VECTOR3_METATABLE, 3U);
+    char buf[128] = "\0"; snprintf(buf, sizeof(buf), "Region3(%s, %s)", strmin, strmax);
+    lua_pushstring(L, buf);
     return 1;
 }
 
