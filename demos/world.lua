@@ -69,10 +69,6 @@ TestCubeHull:SetOrientation(math.rad(45), 2, 2, 0)
 TestCubeHull:SetCollidesWith(GraphicService.PhysicsGroups.Default)
 TestCube:SetFillMode("solid")
 
-InputService:BindAction("force-cube", "g", function(_, state, _)
-    if state == "Pressed" then TestCubeHull:ApplyImpulse(0, 10, 0) end
-end)
-
 local PseudoStyles <const> = EngineCore.PseudoStylesClass
 local WoodPlankPath = StorageService:GetFile("../resources/textures/wood_planks.png"):GetPath()
 local WoodPlanksImageId = assert(GameWindow:LoadImage(WoodPlankPath))
@@ -113,22 +109,16 @@ local function spawn_cubes(config)
         cube:SetPosition(Vector3.new(2.5, 2, 2.5))
         cube:SetScale(CubeSize.x, CubeSize.y, CubeSize.z)
         local hull = assert(GameWindow:BindPhysics(cube), "binding physics failed")
-        local random = EngineCore.RandomClass.new(os.time())
         local half = Vector3.new(cube:GetScale()) / 2
         hull:SetShapeBox(half.x, half.y, half.z)
-        cube:SetFillMode("solid")
-        hull:SetMass(1)
+        cube:SetFillMode("solid"); hull:SetMass(1)
 
         hull:ApplyTorque(10, 0, 0)
 
-        -- ---@param other PhysicsBody?
-        -- hull.Collided:Connect(function(other)
-        --     local x, y, z =
-        --     random:NextInteger(-1, 1) * 5,
-        --     random:NextInteger(-1, 1) * 5,
-        --     random:NextInteger(-1, 1) * 5
-        --     hull:ApplyForce(x, y, z)
-        -- end)
+        ---@param other PhysicsBody?
+        hull.Collided:Connect(function(other)
+
+        end)
 
         GameWindow:RenderObject(cube) -- start rendering
     end
@@ -143,7 +133,7 @@ local InventoryButton = GameWindow:CreateRect(0, 0)
 InventoryButton = InventoryButton:ApplyStyle(ToolbarBorder)
 InventoryButton = InventoryButton:ApplyStyle(ToolbarRound)
 
-local ControlsText = GameWindow:CreateText("W A S D - MOVE, left / right - LOOK", nil, nil, 5)
+local ControlsText = GameWindow:CreateText("W A S D - MOVE, left / right - LOOK", 10, nil, 5)
 ControlsText:SetFont(CambiraFont)
 
 local BackpackImage = GameWindow:CreateImageObject(assert(BackpackIconId))
@@ -164,9 +154,7 @@ local function update_inventory_button()
     InventoryButton.Size.w = ButtonWidth
     InventoryButton.Size.h = ButtonHeight
 
-    InventoryButton:SetPosition(
-        Vector2.new(ToolbarX, ToolbarY) + Padding
-    )
+    InventoryButton:SetPosition(Vector2.new(ToolbarX, ToolbarY) + Padding)
 
     -- Calculate the available dimensions for the backpack image.
     local ImageAvailableWidth = ButtonWidth * InventoryLayout.ImageScale
@@ -218,19 +206,19 @@ local InterfaceConnection, InterfaceJob = RuntimeService.RenderStepped:Connect(f
 
     wdx, wdy = GameWindow:GetDimensions()
 
-    local paddingX, paddingY = 15, 15
-    local maxAllowedWidth = wdx - (paddingX * 2)
+    -- local paddingX, paddingY = 15, 15
+    -- local maxAllowedWidth = wdx - (paddingX * 2)
 
-    local baseWidth, baseHeight = GameWindow:MeasureText(ControlsText.Text, { font = CambiraFont })
-    local scale = math.min(5, maxAllowedWidth / baseWidth)
+    -- local baseWidth, baseHeight = GameWindow:MeasureText(ControlsText.Text, { font = CambiraFont })
+    -- local scale = math.min(5, maxAllowedWidth / baseWidth)
 
-    local twidth = baseWidth * scale
-    local theight = baseHeight * scale
+    -- local twidth = baseWidth * scale
+    -- local theight = baseHeight * scale
 
-    local finalX = wdx - twidth - paddingX
-    local finalY = paddingY
+    -- local finalX = wdx - twidth - paddingX
+    -- local finalY = paddingY
 
-    ControlsText:SetPosition(Vector2.new(finalX, finalY))
+    -- ControlsText:SetPosition(Vector2.new(finalX, finalY))
 
     -- local paddingX, paddingY = 15, 15
     -- local baseWidth, baseHeight = GameWindow:MeasureText(ControlsText.Text, { font = CambiraFont })

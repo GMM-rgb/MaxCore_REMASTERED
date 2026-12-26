@@ -6,10 +6,6 @@
 #include "lauxlib.h"
 #include "lvector.h"
 
-#define VECTOR2_METATABLE "MaxCore.Vector2"
-#define VECTOR3_METATABLE "MaxCore.Vector3"
-#define REGION3_METATABLE "MaxCore.Region3"
-
 typedef enum VectorOperation {
     VECTOR_ADD = 0,
     VECTOR_SUB = 1,
@@ -68,6 +64,51 @@ static int MaxCore_IndexMetatable(lua_State *L, int ObjIndex, const char *Key) {
     return 1;
 }
 
+/* Vector3 value helpers */
+
+static MaxCoreVector V3_Make(lua_Number x, lua_Number y, lua_Number z) {
+    MaxCoreVector v = { x, y, z };
+    return v;
+}
+
+static MaxCoreVector V3_Add(MaxCoreVector a, MaxCoreVector b) {
+    return V3_Make(a.x + b.x, a.y + b.y, a.z + b.z);
+}
+
+static MaxCoreVector V3_Sub(MaxCoreVector a, MaxCoreVector b) {
+    return V3_Make(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+static MaxCoreVector V3_Scale(MaxCoreVector v, lua_Number s) {
+    return V3_Make(v.x * s, v.y * s, v.z * s);
+}
+
+static lua_Number V3_Dot(MaxCoreVector a, MaxCoreVector b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+static MaxCoreVector V3_Cross(MaxCoreVector a, MaxCoreVector b) {
+    return V3_Make(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x
+    );
+}
+
+static lua_Number V3_Len(MaxCoreVector v) {
+    return sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+static MaxCoreVector V3_Norm(MaxCoreVector v) {
+    lua_Number len = V3_Len(v);
+    if (len == 0.0) return V3_Make(0, 0, 0);
+    return V3_Scale(v, 1.0 / len);
+}
+
+static MaxCoreVector V3_Lerp(MaxCoreVector a, MaxCoreVector b, lua_Number alpha) {
+    return V3_Add(V3_Scale(a, 1.0 - alpha), V3_Scale(b, alpha));
+}
+
 /* Shared arithmetic */
 
 static void Vector_ReadOperand(
@@ -77,7 +118,7 @@ static void Vector_ReadOperand(
     lua_Number *X,
     lua_Number *Y,
     lua_Number *Z,
-    const int useState, /* Everything after only used when this is OFF. */
+    const int useState,
     lua_Number Scaler,
     MaxCoreVector *V
 ) {
@@ -90,14 +131,12 @@ static void Vector_ReadOperand(
         return;
     }
 
-    /* Reject vectors with incompatible dimensions. */
     if (useState &&
         (luaL_testudata(L, Index, VECTOR2_METATABLE) ||
          luaL_testudata(L, Index, VECTOR3_METATABLE))) {
         luaL_argerror(L, Index, "incompatible vector dimensions");
     }
 
-    /* A standalone number is broadcast to every component. */
     lua_Number Scalar = useState ? luaL_checknumber(L, Index) : Scaler;
 
     *X = Scalar;
@@ -191,6 +230,113 @@ static int Vector3_Unm(lua_State *L) {
     return 1;
 }
 
+/* CFrame helpers */
+
+static CFrame *CFrame_Check(lua_State *L, int Index) {
+    return (CFrame *)luaL_checkudata(L, Index, CFRAME_METATABLE);
+}
+
+static CFrame *CFrame_Test(lua_State *L, int Index) {
+    return (CFrame *)luaL_testudata(L, Index, CFRAME_METATABLE);
+}
+
+static void CFrame_SyncAxes(CFrame *cf) {
+    cf->XVector = cf->RightVector;
+    cf->YVector = cf->UpVector;
+    cf->ZVector = V3_Scale(cf->LookVector, -1.0);
+}
+
+static void CFrame_Orthonormalize(CFrame *cf) {
+    MaxCoreVector look = V3_Norm(cf->LookVector);
+    if (V3_Len(look) == 0.0) {
+        look = V3_Make(0, 0, -1);
+    }
+
+    MaxCoreVector world_up = V3_Make(0, 1, 0);
+    if (fabs(V3_Dot(look, world_up)) > 0.9999) {
+        world_up = V3_Make(0, 0, -1);
+    }
+
+    MaxCoreVector right = V3_Norm(V3_Cross(look, world_up));
+    MaxCoreVector up = V3_Norm(V3_Cross(right, look));
+
+    cf->LookVector = look;
+    cf->RightVector = right;
+    cf->UpVector = up;
+    CFrame_SyncAxes(cf);
+}
+
+static void CFrame_SetFromBasis(CFrame *cf, MaxCoreVector pos, MaxCoreVector right, MaxCoreVector up, MaxCoreVector look) {
+    cf->Position = pos;
+    cf->RightVector = V3_Norm(right);
+    cf->UpVector = V3_Norm(up);
+    cf->LookVector = V3_Norm(look);
+    cf->Rotation = NULL;
+    CFrame_SyncAxes(cf);
+}
+
+static CFrame *CFrame_Push(lua_State *L, MaxCoreVector pos, MaxCoreVector right, MaxCoreVector up, MaxCoreVector look, int link_self_rotation) {
+    CFrame *cf = (CFrame *)lua_newuserdatauv(L, sizeof(CFrame), 0);
+    CFrame_SetFromBasis(cf, pos, right, up, look);
+    luaL_setmetatable(L, CFRAME_METATABLE);
+    if (link_self_rotation) {
+        cf->Rotation = cf;
+    }
+    return cf;
+}
+
+static MaxCoreVector CFrame_PointToWorld(const CFrame *cf, MaxCoreVector p) {
+    MaxCoreVector wx = V3_Scale(cf->XVector, p.x);
+    MaxCoreVector wy = V3_Scale(cf->YVector, p.y);
+    MaxCoreVector wz = V3_Scale(cf->ZVector, p.z);
+    return V3_Add(cf->Position, V3_Add(wx, V3_Add(wy, wz)));
+}
+
+static MaxCoreVector CFrame_VectorToWorld(const CFrame *cf, MaxCoreVector v) {
+    MaxCoreVector wx = V3_Scale(cf->XVector, v.x);
+    MaxCoreVector wy = V3_Scale(cf->YVector, v.y);
+    MaxCoreVector wz = V3_Scale(cf->ZVector, v.z);
+    return V3_Add(wx, V3_Add(wy, wz));
+}
+
+static MaxCoreVector CFrame_PointToObject(const CFrame *cf, MaxCoreVector p) {
+    MaxCoreVector delta = V3_Sub(p, cf->Position);
+    return V3_Make(
+        V3_Dot(delta, cf->XVector),
+        V3_Dot(delta, cf->YVector),
+        V3_Dot(delta, cf->ZVector)
+    );
+}
+
+static MaxCoreVector CFrame_VectorToObject(const CFrame *cf, MaxCoreVector v) {
+    return V3_Make(
+        V3_Dot(v, cf->XVector),
+        V3_Dot(v, cf->YVector),
+        V3_Dot(v, cf->ZVector)
+    );
+}
+
+static void CFrame_Multiply(const CFrame *a, const CFrame *b, CFrame *out) {
+    MaxCoreVector pos = CFrame_PointToWorld(a, b->Position);
+    MaxCoreVector right = CFrame_VectorToWorld(a, b->RightVector);
+    MaxCoreVector up = CFrame_VectorToWorld(a, b->UpVector);
+    MaxCoreVector look = CFrame_VectorToWorld(a, b->LookVector);
+    CFrame_SetFromBasis(out, pos, right, up, look);
+}
+
+static void CFrame_InverseStruct(const CFrame *cf, CFrame *out) {
+    MaxCoreVector inv_right = V3_Make(cf->XVector.x, cf->YVector.x, cf->ZVector.x);
+    MaxCoreVector inv_up    = V3_Make(cf->XVector.y, cf->YVector.y, cf->ZVector.y);
+    MaxCoreVector inv_back  = V3_Make(cf->XVector.z, cf->YVector.z, cf->ZVector.z);
+    MaxCoreVector inv_look  = V3_Scale(inv_back, -1.0);
+
+    CFrame tmp;
+    CFrame_SetFromBasis(&tmp, V3_Make(0, 0, 0), inv_right, inv_up, inv_look);
+    tmp.Position = CFrame_VectorToWorld(&tmp, V3_Scale(cf->Position, -1.0));
+    *out = tmp;
+    out->Rotation = NULL;
+}
+
 /* Equality */
 
 static int Vector_Eq(lua_State *L) {
@@ -200,7 +346,6 @@ static int Vector_Eq(lua_State *L) {
     MaxCoreVector *A = Vector_Test(L, 1, &DimensionsA);
     MaxCoreVector *B = Vector_Test(L, 2, &DimensionsB);
 
-    /* Vector compared against a number. */
     if (A && lua_type(L, 2) == LUA_TNUMBER) {
         lua_Number Scalar = lua_tonumber(L, 2);
 
@@ -212,7 +357,6 @@ static int Vector_Eq(lua_State *L) {
         return 1;
     }
 
-    /* Number compared against a vector. */
     if (B && lua_type(L, 1) == LUA_TNUMBER) {
         lua_Number Scalar = lua_tonumber(L, 1);
 
@@ -224,7 +368,6 @@ static int Vector_Eq(lua_State *L) {
         return 1;
     }
 
-    /* Reject invalid operands and incompatible vector dimensions. */
     if (!A || !B || DimensionsA != DimensionsB) {
         lua_pushboolean(L, 0);
         return 1;
@@ -404,6 +547,151 @@ static int Vector_Floor(lua_State *L) {
     return Vector_ApplyMath(L, Vector_FloorNumber);
 }
 
+/* CFrame methods & metamethods */
+
+static int CFrame_Inverse(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    CFrame inv;
+    CFrame_InverseStruct(cf, &inv);
+    CFrame_Push(L, inv.Position, inv.RightVector, inv.UpVector, inv.LookVector, 0);
+    return 1;
+}
+
+static int CFrame_ToWorldSpace(lua_State *L) {
+    CFrame *a = CFrame_Check(L, 1);
+    CFrame *b = CFrame_Check(L, 2);
+    CFrame out;
+    CFrame_Multiply(a, b, &out);
+    CFrame_Push(L, out.Position, out.RightVector, out.UpVector, out.LookVector, 0);
+    return 1;
+}
+
+static int CFrame_ToObjectSpace(lua_State *L) {
+    CFrame *a = CFrame_Check(L, 1);
+    CFrame *b = CFrame_Check(L, 2);
+    CFrame inv_a, out;
+    CFrame_InverseStruct(a, &inv_a);
+    CFrame_Multiply(&inv_a, b, &out);
+    CFrame_Push(L, out.Position, out.RightVector, out.UpVector, out.LookVector, 0);
+    return 1;
+}
+
+static int CFrame_PointToWorldSpace(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    MaxCoreVector *pt = Vector_Check(L, 2, VECTOR3_METATABLE);
+    MaxCoreVector res = CFrame_PointToWorld(cf, *pt);
+    Vector_Push(L, VECTOR3_METATABLE, res.x, res.y, res.z);
+    return 1;
+}
+
+static int CFrame_PointToObjectSpace(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    MaxCoreVector *pt = Vector_Check(L, 2, VECTOR3_METATABLE);
+    MaxCoreVector res = CFrame_PointToObject(cf, *pt);
+    Vector_Push(L, VECTOR3_METATABLE, res.x, res.y, res.z);
+    return 1;
+}
+
+static int CFrame_VectorToWorldSpace(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    MaxCoreVector *v = Vector_Check(L, 2, VECTOR3_METATABLE);
+    MaxCoreVector res = CFrame_VectorToWorld(cf, *v);
+    Vector_Push(L, VECTOR3_METATABLE, res.x, res.y, res.z);
+    return 1;
+}
+
+static int CFrame_VectorToObjectSpace(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    MaxCoreVector *v = Vector_Check(L, 2, VECTOR3_METATABLE);
+    MaxCoreVector res = CFrame_VectorToObject(cf, *v);
+    Vector_Push(L, VECTOR3_METATABLE, res.x, res.y, res.z);
+    return 1;
+}
+
+static int CFrame_Lerp(lua_State *L) {
+    CFrame *a = CFrame_Check(L, 1);
+    CFrame *b = CFrame_Check(L, 2);
+    lua_Number alpha = luaL_checknumber(L, 3);
+
+    MaxCoreVector pos = V3_Lerp(a->Position, b->Position, alpha);
+    MaxCoreVector right = V3_Norm(V3_Lerp(a->RightVector, b->RightVector, alpha));
+    MaxCoreVector up = V3_Norm(V3_Lerp(a->UpVector, b->UpVector, alpha));
+    MaxCoreVector look = V3_Norm(V3_Lerp(a->LookVector, b->LookVector, alpha));
+
+    CFrame out;
+    CFrame_SetFromBasis(&out, pos, right, up, look);
+    CFrame_Orthonormalize(&out);
+    CFrame_Push(L, out.Position, out.RightVector, out.UpVector, out.LookVector, 0);
+    return 1;
+}
+
+static int CFrame_Add(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    MaxCoreVector *v = Vector_Check(L, 2, VECTOR3_METATABLE);
+    MaxCoreVector pos = V3_Add(cf->Position, *v);
+    CFrame_Push(L, pos, cf->RightVector, cf->UpVector, cf->LookVector, 0);
+    return 1;
+}
+
+static int CFrame_Sub(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    MaxCoreVector *v = Vector_Check(L, 2, VECTOR3_METATABLE);
+    MaxCoreVector pos = V3_Sub(cf->Position, *v);
+    CFrame_Push(L, pos, cf->RightVector, cf->UpVector, cf->LookVector, 0);
+    return 1;
+}
+
+static int CFrame_Mul(lua_State *L) {
+    CFrame *cf_a = CFrame_Test(L, 1);
+    if (cf_a) {
+        CFrame *cf_b = CFrame_Test(L, 2);
+        if (cf_b) {
+            CFrame out;
+            CFrame_Multiply(cf_a, cf_b, &out);
+            CFrame_Push(L, out.Position, out.RightVector, out.UpVector, out.LookVector, 0);
+            return 1;
+        }
+        MaxCoreVector *v = Vector_Test(L, 2, NULL);
+        if (v) {
+            MaxCoreVector pt = CFrame_PointToWorld(cf_a, *v);
+            Vector_Push(L, VECTOR3_METATABLE, pt.x, pt.y, pt.z);
+            return 1;
+        }
+    }
+    return luaL_error(L, "invalid operands for CFrame multiplication");
+}
+
+static int CFrame_Eq(lua_State *L) {
+    CFrame *a = CFrame_Test(L, 1);
+    CFrame *b = CFrame_Test(L, 2);
+    if (!a || !b) {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+
+    int eq =
+        a->Position.x == b->Position.x && a->Position.y == b->Position.y && a->Position.z == b->Position.z &&
+        a->LookVector.x == b->LookVector.x && a->LookVector.y == b->LookVector.y && a->LookVector.z == b->LookVector.z &&
+        a->RightVector.x == b->RightVector.x && a->RightVector.y == b->RightVector.y && a->RightVector.z == b->RightVector.z &&
+        a->UpVector.x == b->UpVector.x && a->UpVector.y == b->UpVector.y && a->UpVector.z == b->UpVector.z;
+
+    lua_pushboolean(L, eq);
+    return 1;
+}
+
+static const char *Vector_ToString(MaxCoreVector *V, const char *M, unsigned int Dimensions);
+
+static int CFrame_ToString(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    char pos_buf[128];
+    char buf[384];
+
+    snprintf(pos_buf, sizeof(pos_buf), "%s", Vector_ToString(&cf->Position, VECTOR3_METATABLE, 3));
+    snprintf(buf, sizeof(buf), "CFrame(%s, %s)", pos_buf, Vector_ToString(&cf->LookVector, VECTOR3_METATABLE, 3));
+    lua_pushstring(L, buf);
+    return 1;
+}
+
 /* Property access */
 
 static int Vector2_Index(lua_State *L) {
@@ -445,7 +733,6 @@ static int Region3_Index(lua_State *L) {
     MaxCoreRegion *R = (MaxCoreRegion *)luaL_checkudata(L, 1, REGION3_METATABLE);
     const char *K = luaL_checkstring(L, 2);
 
-    /* Bounds */
     if (strcmp(K, "Min") == 0 || strcmp(K, "min") == 0) {
         Vector_Push(L, VECTOR3_METATABLE, R->min.x, R->min.y, R->min.z);
         return 1;
@@ -456,7 +743,6 @@ static int Region3_Index(lua_State *L) {
         return 1;
     }
 
-    /* Center and dimensions */
     if (strcmp(K, "Position") == 0) {
         Vector_Push(L, VECTOR3_METATABLE, R->Position.x, R->Position.y, R->Position.z);
         return 1;
@@ -472,13 +758,66 @@ static int Region3_Index(lua_State *L) {
         return 1;
     }
 
-    /* Methods */
     if (strcmp(K, "ExpandGrid") == 0) {
         lua_pushcfunction(L, Region_ExpandGrid);
         return 1;
     }
 
     return MaxCore_IndexMetatable(L, 1, K);
+}
+
+static int CFrame_Index(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    const char *key = luaL_checkstring(L, 2);
+
+    if (strcmp(key, "Position") == 0 || strcmp(key, "p") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, cf->Position.x, cf->Position.y, cf->Position.z);
+        return 1;
+    }
+    if (strcmp(key, "LookVector") == 0 || strcmp(key, "lookVector") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, cf->LookVector.x, cf->LookVector.y, cf->LookVector.z);
+        return 1;
+    }
+    if (strcmp(key, "RightVector") == 0 || strcmp(key, "rightVector") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, cf->RightVector.x, cf->RightVector.y, cf->RightVector.z);
+        return 1;
+    }
+    if (strcmp(key, "UpVector") == 0 || strcmp(key, "upVector") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, cf->UpVector.x, cf->UpVector.y, cf->UpVector.z);
+        return 1;
+    }
+    if (strcmp(key, "XVector") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, cf->XVector.x, cf->XVector.y, cf->XVector.z);
+        return 1;
+    }
+    if (strcmp(key, "YVector") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, cf->YVector.x, cf->YVector.y, cf->YVector.z);
+        return 1;
+    }
+    if (strcmp(key, "ZVector") == 0) {
+        Vector_Push(L, VECTOR3_METATABLE, cf->ZVector.x, cf->ZVector.y, cf->ZVector.z);
+        return 1;
+    }
+    if (strcmp(key, "X") == 0 || strcmp(key, "x") == 0) { lua_pushnumber(L, cf->Position.x); return 1; }
+    if (strcmp(key, "Y") == 0 || strcmp(key, "y") == 0) { lua_pushnumber(L, cf->Position.y); return 1; }
+    if (strcmp(key, "Z") == 0 || strcmp(key, "z") == 0) { lua_pushnumber(L, cf->Position.z); return 1; }
+
+    if (strcmp(key, "Rotation") == 0) {
+        CFrame *rot = cf->Rotation ? cf->Rotation : cf;
+        CFrame_Push(L, V3_Make(0, 0, 0), rot->RightVector, rot->UpVector, rot->LookVector, 0);
+        return 1;
+    }
+
+    if (strcmp(key, "Inverse") == 0) { lua_pushcfunction(L, CFrame_Inverse); return 1; }
+    if (strcmp(key, "ToWorldSpace") == 0) { lua_pushcfunction(L, CFrame_ToWorldSpace); return 1; }
+    if (strcmp(key, "ToObjectSpace") == 0) { lua_pushcfunction(L, CFrame_ToObjectSpace); return 1; }
+    if (strcmp(key, "PointToWorldSpace") == 0) { lua_pushcfunction(L, CFrame_PointToWorldSpace); return 1; }
+    if (strcmp(key, "PointToObjectSpace") == 0) { lua_pushcfunction(L, CFrame_PointToObjectSpace); return 1; }
+    if (strcmp(key, "VectorToWorldSpace") == 0) { lua_pushcfunction(L, CFrame_VectorToWorldSpace); return 1; }
+    if (strcmp(key, "VectorToObjectSpace") == 0) { lua_pushcfunction(L, CFrame_VectorToObjectSpace); return 1; }
+    if (strcmp(key, "Lerp") == 0) { lua_pushcfunction(L, CFrame_Lerp); return 1; }
+
+    return MaxCore_IndexMetatable(L, 1, key);
 }
 
 /* Mutable component assignment */
@@ -520,6 +859,77 @@ static int Region3_NewIndex(lua_State *L) {
     return 0;
 }
 
+static int CFrame_NewIndex(lua_State *L) {
+    CFrame *cf = CFrame_Check(L, 1);
+    const char *key = luaL_checkstring(L, 2);
+
+    if (strcmp(key, "Position") == 0 || strcmp(key, "p") == 0) {
+        cf->Position = *Vector_Check(L, 3, VECTOR3_METATABLE);
+        return 0;
+    }
+    if (strcmp(key, "LookVector") == 0 || strcmp(key, "lookVector") == 0) {
+        cf->LookVector = *Vector_Check(L, 3, VECTOR3_METATABLE);
+        CFrame_Orthonormalize(cf);
+        return 0;
+    }
+    if (strcmp(key, "RightVector") == 0 || strcmp(key, "rightVector") == 0) {
+        cf->RightVector = *Vector_Check(L, 3, VECTOR3_METATABLE);
+        cf->UpVector = V3_Norm(V3_Cross(cf->RightVector, cf->LookVector));
+        cf->LookVector = V3_Norm(V3_Cross(cf->UpVector, cf->RightVector));
+        CFrame_SyncAxes(cf);
+        return 0;
+    }
+    if (strcmp(key, "UpVector") == 0 || strcmp(key, "upVector") == 0) {
+        cf->UpVector = *Vector_Check(L, 3, VECTOR3_METATABLE);
+        cf->RightVector = V3_Norm(V3_Cross(cf->LookVector, cf->UpVector));
+        cf->LookVector = V3_Norm(V3_Cross(cf->UpVector, cf->RightVector));
+        CFrame_SyncAxes(cf);
+        return 0;
+    }
+    if (strcmp(key, "XVector") == 0) {
+        cf->RightVector = *Vector_Check(L, 3, VECTOR3_METATABLE);
+        cf->UpVector = V3_Norm(V3_Cross(cf->RightVector, cf->LookVector));
+        cf->LookVector = V3_Norm(V3_Cross(cf->UpVector, cf->RightVector));
+        CFrame_SyncAxes(cf);
+        return 0;
+    }
+    if (strcmp(key, "YVector") == 0) {
+        cf->UpVector = *Vector_Check(L, 3, VECTOR3_METATABLE);
+        cf->RightVector = V3_Norm(V3_Cross(cf->LookVector, cf->UpVector));
+        cf->LookVector = V3_Norm(V3_Cross(cf->UpVector, cf->RightVector));
+        CFrame_SyncAxes(cf);
+        return 0;
+    }
+    if (strcmp(key, "ZVector") == 0) {
+        cf->LookVector = V3_Scale(*Vector_Check(L, 3, VECTOR3_METATABLE), -1.0);
+        CFrame_Orthonormalize(cf);
+        return 0;
+    }
+    if (strcmp(key, "X") == 0 || strcmp(key, "x") == 0) {
+        cf->Position.x = luaL_checknumber(L, 3);
+        return 0;
+    }
+    if (strcmp(key, "Y") == 0 || strcmp(key, "y") == 0) {
+        cf->Position.y = luaL_checknumber(L, 3);
+        return 0;
+    }
+    if (strcmp(key, "Z") == 0 || strcmp(key, "z") == 0) {
+        cf->Position.z = luaL_checknumber(L, 3);
+        return 0;
+    }
+    if (strcmp(key, "Rotation") == 0) {
+        CFrame *rot = CFrame_Check(L, 3);
+        cf->RightVector = rot->RightVector;
+        cf->UpVector = rot->UpVector;
+        cf->LookVector = rot->LookVector;
+        cf->Rotation = (rot == cf) ? cf : rot;
+        CFrame_SyncAxes(cf);
+        return 0;
+    }
+
+    return luaL_error(L, "CFrame has no writable property '%s'", key);
+}
+
 /* String conversion */
 
 static const char *Vector_ToString(MaxCoreVector *V, const char *M, unsigned int Dimensions) {
@@ -529,20 +939,6 @@ static const char *Vector_ToString(MaxCoreVector *V, const char *M, unsigned int
         Dimensions, (double)V->x, (double)V->y, (double)V->z);
     return buf;
 }
-
-// static int Vector2_ToString(lua_State *L) {
-//     const char *metatable = VECTOR2_METATABLE;
-//     MaxCoreVector *V = Vector_Check(L, 1, metatable);
-//     lua_pushstring(L, Vector_ToString(V, metatable, 2));
-//     return 1;
-// }
-
-// static int Vector3_ToString(lua_State *L) {
-//     const char *metatable = VECTOR3_METATABLE;
-//     MaxCoreVector *V = Vector_Check(L, 1, metatable);
-//     lua_pushstring(L, Vector_ToString(V, metatable, 3));
-//     return 1;
-// }
 
 static int Vector_LuaToString(lua_State *L) {
     const char *metatable = lua_tostring(L, lua_upvalueindex(1));
@@ -556,8 +952,10 @@ static int Vector_LuaToString(lua_State *L) {
 
 static int Region3_ToString(lua_State *L) {
     MaxCoreRegion *R = (MaxCoreRegion *)luaL_checkudata(L, 1U, REGION3_METATABLE);
-    const char *strmin = Vector_ToString(&R->min, VECTOR3_METATABLE, 3U), *strmax = Vector_ToString(&R->max, VECTOR3_METATABLE, 3U);
-    char buf[128] = "\0"; snprintf(buf, sizeof(buf), "Region3(%s, %s)", strmin, strmax);
+    const char *strmin = Vector_ToString(&R->min, VECTOR3_METATABLE, 3U);
+    const char *strmax = Vector_ToString(&R->max, VECTOR3_METATABLE, 3U);
+    char buf[384];
+    snprintf(buf, sizeof(buf), "Region3(%s, %s)", strmin, strmax);
     lua_pushstring(L, buf);
     return 1;
 }
@@ -601,6 +999,112 @@ static int Region3_New(lua_State *L) {
     return 1;
 }
 
+static int CFrame_New(lua_State *L) {
+    int nargs = lua_gettop(L);
+
+    if (nargs == 0) {
+        CFrame *cf = CFrame_Push(L, V3_Make(0, 0, 0), V3_Make(1, 0, 0), V3_Make(0, 1, 0), V3_Make(0, 0, -1), 0);
+        cf->Rotation = cf;
+        return 1;
+    }
+
+    MaxCoreVector *pos = (MaxCoreVector *)luaL_testudata(L, 1, VECTOR3_METATABLE);
+    if (pos) {
+        MaxCoreVector *look_target = (nargs >= 2) ? (MaxCoreVector *)luaL_testudata(L, 2, VECTOR3_METATABLE) : NULL;
+        CFrame out;
+        if (look_target) {
+            MaxCoreVector dir = V3_Sub(*look_target, *pos);
+            if (V3_Len(dir) == 0.0) {
+                dir = V3_Make(0, 0, -1);
+            }
+            CFrame_SetFromBasis(&out, *pos, V3_Make(1, 0, 0), V3_Make(0, 1, 0), dir);
+            CFrame_Orthonormalize(&out);
+        } else {
+            CFrame_SetFromBasis(&out, *pos, V3_Make(1, 0, 0), V3_Make(0, 1, 0), V3_Make(0, 0, -1));
+        }
+        CFrame *cf = CFrame_Push(L, out.Position, out.RightVector, out.UpVector, out.LookVector, 0);
+        cf->Rotation = cf;
+        return 1;
+    }
+
+    if (nargs >= 6) {
+        lua_Number x = luaL_checknumber(L, 1);
+        lua_Number y = luaL_checknumber(L, 2);
+        lua_Number z = luaL_checknumber(L, 3);
+        lua_Number lx = luaL_checknumber(L, 4);
+        lua_Number ly = luaL_checknumber(L, 5);
+        lua_Number lz = luaL_checknumber(L, 6);
+
+        CFrame out;
+        CFrame_SetFromBasis(&out, V3_Make(x, y, z), V3_Make(1, 0, 0), V3_Make(0, 1, 0), V3_Make(lx, ly, lz));
+        CFrame_Orthonormalize(&out);
+        CFrame *cf = CFrame_Push(L, out.Position, out.RightVector, out.UpVector, out.LookVector, 0);
+        cf->Rotation = cf;
+        return 1;
+    }
+
+    lua_Number x = luaL_checknumber(L, 1);
+    lua_Number y = (nargs >= 2) ? luaL_checknumber(L, 2) : 0;
+    lua_Number z = (nargs >= 3) ? luaL_checknumber(L, 3) : 0;
+
+    CFrame *cf = CFrame_Push(L, V3_Make(x, y, z), V3_Make(1, 0, 0), V3_Make(0, 1, 0), V3_Make(0, 0, -1), 0);
+    cf->Rotation = cf;
+    return 1;
+}
+
+static int CFrame_LookAt(lua_State *L) {
+    MaxCoreVector *eye = Vector_Check(L, 1, VECTOR3_METATABLE);
+    MaxCoreVector *target = Vector_Check(L, 2, VECTOR3_METATABLE);
+    MaxCoreVector up_ref = (lua_gettop(L) >= 3)
+        ? *Vector_Check(L, 3, VECTOR3_METATABLE)
+        : V3_Make(0, 1, 0);
+
+    MaxCoreVector look = V3_Norm(V3_Sub(*target, *eye));
+    if (V3_Len(look) == 0.0) {
+        look = V3_Make(0, 0, -1);
+    }
+    if (fabs(V3_Dot(look, V3_Norm(up_ref))) > 0.9999) {
+        up_ref = V3_Make(0, 0, -1);
+    }
+
+    MaxCoreVector right = V3_Norm(V3_Cross(look, up_ref));
+    MaxCoreVector up = V3_Norm(V3_Cross(right, look));
+
+    CFrame *cf = CFrame_Push(L, *eye, right, up, look, 0);
+    cf->Rotation = cf;
+    return 1;
+}
+
+static int CFrame_Angles(lua_State *L) {
+    lua_Number rx = luaL_checknumber(L, 1);
+    lua_Number ry = luaL_checknumber(L, 2);
+    lua_Number rz = luaL_checknumber(L, 3);
+
+    lua_Number cx = cos(rx), sx = sin(rx);
+    lua_Number cy = cos(ry), sy = sin(ry);
+    lua_Number cz = cos(rz), sz = sin(rz);
+
+    MaxCoreVector right = V3_Make(
+        cy * cz,
+        cy * sz,
+        -sy
+    );
+    MaxCoreVector up = V3_Make(
+        sx * sy * cz - cx * sz,
+        sx * sy * sz + cx * cz,
+        sx * cy
+    );
+    MaxCoreVector look = V3_Make(
+        -(cx * sy * cz + sx * sz),
+        -(cx * sy * sz - sx * cz),
+        -(cx * cy)
+    );
+
+    CFrame *cf = CFrame_Push(L, V3_Make(0, 0, 0), right, up, look, 0);
+    cf->Rotation = cf;
+    return 1;
+}
+
 /* Registration */
 
 static void Vector_RegisterMetatable(
@@ -622,12 +1126,12 @@ static void Vector_RegisterMetatable(
     lua_pushstring(L, Metatable); lua_setfield(L, -2, "__max_type");
     lua_pushcfunction(L, Index); lua_setfield(L, -2, "__index");
     lua_pushcfunction(L, NewIndex); lua_setfield(L, -2, "__newindex");
-    lua_pushcfunction(L, Add); lua_setfield(L, -2, "__add");
-    lua_pushcfunction(L, Sub); lua_setfield(L, -2, "__sub");
-    lua_pushcfunction(L, Mult); lua_setfield(L, -2, "__mul");
-    lua_pushcfunction(L, Div); lua_setfield(L, -2, "__div");
-    lua_pushcfunction(L, Unm); lua_setfield(L, -2, "__unm");
-    lua_pushcfunction(L, Eq); lua_setfield(L, -2, "__eq");
+    if (Add) lua_pushcfunction(L, Add); else lua_pushnil(L); lua_setfield(L, -2, "__add");
+    if (Sub) lua_pushcfunction(L, Sub); else lua_pushnil(L); lua_setfield(L, -2, "__sub");
+    if (Mult) lua_pushcfunction(L, Mult); else lua_pushnil(L); lua_setfield(L, -2, "__mul");
+    if (Div) lua_pushcfunction(L, Div); else lua_pushnil(L); lua_setfield(L, -2, "__div");
+    if (Unm) lua_pushcfunction(L, Unm); else lua_pushnil(L); lua_setfield(L, -2, "__unm");
+    if (Eq) lua_pushcfunction(L, Eq); else lua_pushnil(L); lua_setfield(L, -2, "__eq");
 
     lua_pushstring(L, Metatable);
     lua_pushinteger(L, (lua_Integer)Dimensions);
@@ -635,6 +1139,28 @@ static void Vector_RegisterMetatable(
     lua_setfield(L, -2, "__tostring");
 
     lua_pop(L, 1);
+}
+
+static void CFrame_Register(lua_State *L) {
+    luaL_newmetatable(L, CFRAME_METATABLE);
+
+    lua_pushstring(L, CFRAME_METATABLE); lua_setfield(L, -2, "__max_type");
+    lua_pushcfunction(L, CFrame_Index); lua_setfield(L, -2, "__index");
+    lua_pushcfunction(L, CFrame_NewIndex); lua_setfield(L, -2, "__newindex");
+    lua_pushcfunction(L, CFrame_Add); lua_setfield(L, -2, "__add");
+    lua_pushcfunction(L, CFrame_Sub); lua_setfield(L, -2, "__sub");
+    lua_pushcfunction(L, CFrame_Mul); lua_setfield(L, -2, "__mul");
+    lua_pushcfunction(L, CFrame_Eq); lua_setfield(L, -2, "__eq");
+    lua_pushcfunction(L, CFrame_ToString); lua_setfield(L, -2, "__tostring");
+
+    lua_pop(L, 1);
+
+    lua_newtable(L);
+    lua_pushcfunction(L, CFrame_New); lua_setfield(L, -2, "new");
+    lua_pushcfunction(L, CFrame_LookAt); lua_setfield(L, -2, "lookAt");
+    lua_pushcfunction(L, CFrame_Angles); lua_setfield(L, -2, "Angles");
+    lua_pushcfunction(L, CFrame_Angles); lua_setfield(L, -2, "fromEulerAnglesXYZ");
+    lua_setglobal(L, "CFrame");
 }
 
 static void Vector_ShareEquality(lua_State *L) {
@@ -666,4 +1192,13 @@ LUAMOD_API void Vector_Register(lua_State *L) {
     Vector_RegisterLibrary(L, "Vector2", Vector2_New);
     Vector_RegisterLibrary(L, "Vector3", Vector3_New);
     Vector_RegisterLibrary(L, "Region3", Region3_New);
+
+    luaL_newmetatable(L, REGION3_METATABLE);
+    lua_pushstring(L, REGION3_METATABLE); lua_setfield(L, -2, "__max_type");
+    lua_pushcfunction(L, Region3_Index); lua_setfield(L, -2, "__index");
+    lua_pushcfunction(L, Region3_NewIndex); lua_setfield(L, -2, "__newindex");
+    lua_pushcfunction(L, Region3_ToString); lua_setfield(L, -2, "__tostring");
+    lua_pop(L, 1);
+
+    CFrame_Register(L);
 }

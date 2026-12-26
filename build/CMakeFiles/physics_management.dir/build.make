@@ -44,19 +44,19 @@ cmake_force:
 SHELL = /bin/sh
 
 # The CMake executable.
-CMAKE_COMMAND = /opt/homebrew/bin/cmake
+CMAKE_COMMAND = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake
 
 # The command to remove a file.
-RM = /opt/homebrew/bin/cmake -E rm -f
+RM = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake -E rm -f
 
 # Escaping for special characters.
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED
+CMAKE_SOURCE_DIR = /mnt/d/MaxCore_REMASTERED
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build
+CMAKE_BINARY_DIR = /mnt/d/MaxCore_REMASTERED/build
 
 # Include any dependencies generated for this target.
 include CMakeFiles/physics_management.dir/depend.make
@@ -73,18 +73,18 @@ CMakeFiles/physics_management.dir/codegen:
 .PHONY : CMakeFiles/physics_management.dir/codegen
 
 CMakeFiles/physics_management.dir/backend/physics_management.cpp.o: CMakeFiles/physics_management.dir/flags.make
-CMakeFiles/physics_management.dir/backend/physics_management.cpp.o: /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/physics_management.cpp
+CMakeFiles/physics_management.dir/backend/physics_management.cpp.o: /mnt/d/MaxCore_REMASTERED/backend/physics_management.cpp
 CMakeFiles/physics_management.dir/backend/physics_management.cpp.o: CMakeFiles/physics_management.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/physics_management.dir/backend/physics_management.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/physics_management.dir/backend/physics_management.cpp.o -MF CMakeFiles/physics_management.dir/backend/physics_management.cpp.o.d -o CMakeFiles/physics_management.dir/backend/physics_management.cpp.o -c /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/physics_management.cpp
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/physics_management.dir/backend/physics_management.cpp.o"
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/physics_management.dir/backend/physics_management.cpp.o -MF CMakeFiles/physics_management.dir/backend/physics_management.cpp.o.d -o CMakeFiles/physics_management.dir/backend/physics_management.cpp.o -c /mnt/d/MaxCore_REMASTERED/backend/physics_management.cpp
 
 CMakeFiles/physics_management.dir/backend/physics_management.cpp.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/physics_management.dir/backend/physics_management.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/physics_management.cpp > CMakeFiles/physics_management.dir/backend/physics_management.cpp.i
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /mnt/d/MaxCore_REMASTERED/backend/physics_management.cpp > CMakeFiles/physics_management.dir/backend/physics_management.cpp.i
 
 CMakeFiles/physics_management.dir/backend/physics_management.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/physics_management.dir/backend/physics_management.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/physics_management.cpp -o CMakeFiles/physics_management.dir/backend/physics_management.cpp.s
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /mnt/d/MaxCore_REMASTERED/backend/physics_management.cpp -o CMakeFiles/physics_management.dir/backend/physics_management.cpp.s
 
 # Object files for target physics_management
 physics_management_OBJECTS = \
@@ -93,15 +93,18 @@ physics_management_OBJECTS = \
 # External object files for target physics_management
 physics_management_EXTERNAL_OBJECTS =
 
-physics_management.dylib: CMakeFiles/physics_management.dir/backend/physics_management.cpp.o
-physics_management.dylib: CMakeFiles/physics_management.dir/build.make
-physics_management.dylib: lua55.dylib
-physics_management.dylib: CMakeFiles/physics_management.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library physics_management.dylib"
+physics_management.so: CMakeFiles/physics_management.dir/backend/physics_management.cpp.o
+physics_management.so: CMakeFiles/physics_management.dir/build.make
+physics_management.so: CMakeFiles/physics_management.dir/compiler_depend.ts
+physics_management.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libX11.so
+physics_management.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libXtst.so
+physics_management.so: lua55.so
+physics_management.so: CMakeFiles/physics_management.dir/link.txt
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library physics_management.so"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/physics_management.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
-CMakeFiles/physics_management.dir/build: physics_management.dylib
+CMakeFiles/physics_management.dir/build: physics_management.so
 .PHONY : CMakeFiles/physics_management.dir/build
 
 CMakeFiles/physics_management.dir/clean:
@@ -109,6 +112,6 @@ CMakeFiles/physics_management.dir/clean:
 .PHONY : CMakeFiles/physics_management.dir/clean
 
 CMakeFiles/physics_management.dir/depend:
-	cd /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles/physics_management.dir/DependInfo.cmake "--color=$(COLOR)" physics_management
+	cd /mnt/d/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build/CMakeFiles/physics_management.dir/DependInfo.cmake "--color=$(COLOR)" physics_management
 .PHONY : CMakeFiles/physics_management.dir/depend
 

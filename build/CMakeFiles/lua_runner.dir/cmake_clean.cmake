@@ -1,4 +1,5 @@
 file(REMOVE_RECURSE
+  "CMakeFiles/lua_runner.dir/link.d"
   "CMakeFiles/lua_runner.dir/lua-5.7.2/src/lua.c.o"
   "CMakeFiles/lua_runner.dir/lua-5.7.2/src/lua.c.o.d"
   "CMakeFiles/lua_runner.dir/lua-5.7.2/src/maxcore_bootstrap.c.o"

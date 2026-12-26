@@ -1,8 +1,9 @@
 file(REMOVE_RECURSE
+  "CMakeFiles/physics_management.dir/link.d"
   "CMakeFiles/physics_management.dir/backend/physics_management.cpp.o"
   "CMakeFiles/physics_management.dir/backend/physics_management.cpp.o.d"
-  "physics_management.dylib"
   "physics_management.pdb"
+  "physics_management.so"
 )
 
 # Per-language clean rules from dependency scanning.

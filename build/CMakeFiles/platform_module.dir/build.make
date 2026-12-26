@@ -44,19 +44,19 @@ cmake_force:
 SHELL = /bin/sh
 
 # The CMake executable.
-CMAKE_COMMAND = /opt/homebrew/bin/cmake
+CMAKE_COMMAND = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake
 
 # The command to remove a file.
-RM = /opt/homebrew/bin/cmake -E rm -f
+RM = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake -E rm -f
 
 # Escaping for special characters.
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED
+CMAKE_SOURCE_DIR = /mnt/d/MaxCore_REMASTERED
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build
+CMAKE_BINARY_DIR = /mnt/d/MaxCore_REMASTERED/build
 
 # Include any dependencies generated for this target.
 include CMakeFiles/platform_module.dir/depend.make
@@ -73,18 +73,18 @@ CMakeFiles/platform_module.dir/codegen:
 .PHONY : CMakeFiles/platform_module.dir/codegen
 
 CMakeFiles/platform_module.dir/backend/platform_module.cpp.o: CMakeFiles/platform_module.dir/flags.make
-CMakeFiles/platform_module.dir/backend/platform_module.cpp.o: /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/platform_module.cpp
+CMakeFiles/platform_module.dir/backend/platform_module.cpp.o: /mnt/d/MaxCore_REMASTERED/backend/platform_module.cpp
 CMakeFiles/platform_module.dir/backend/platform_module.cpp.o: CMakeFiles/platform_module.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/platform_module.dir/backend/platform_module.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/platform_module.dir/backend/platform_module.cpp.o -MF CMakeFiles/platform_module.dir/backend/platform_module.cpp.o.d -o CMakeFiles/platform_module.dir/backend/platform_module.cpp.o -c /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/platform_module.cpp
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/platform_module.dir/backend/platform_module.cpp.o"
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/platform_module.dir/backend/platform_module.cpp.o -MF CMakeFiles/platform_module.dir/backend/platform_module.cpp.o.d -o CMakeFiles/platform_module.dir/backend/platform_module.cpp.o -c /mnt/d/MaxCore_REMASTERED/backend/platform_module.cpp
 
 CMakeFiles/platform_module.dir/backend/platform_module.cpp.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/platform_module.dir/backend/platform_module.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/platform_module.cpp > CMakeFiles/platform_module.dir/backend/platform_module.cpp.i
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /mnt/d/MaxCore_REMASTERED/backend/platform_module.cpp > CMakeFiles/platform_module.dir/backend/platform_module.cpp.i
 
 CMakeFiles/platform_module.dir/backend/platform_module.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/platform_module.dir/backend/platform_module.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/platform_module.cpp -o CMakeFiles/platform_module.dir/backend/platform_module.cpp.s
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /mnt/d/MaxCore_REMASTERED/backend/platform_module.cpp -o CMakeFiles/platform_module.dir/backend/platform_module.cpp.s
 
 # Object files for target platform_module
 platform_module_OBJECTS = \
@@ -93,15 +93,18 @@ platform_module_OBJECTS = \
 # External object files for target platform_module
 platform_module_EXTERNAL_OBJECTS =
 
-platform_module.dylib: CMakeFiles/platform_module.dir/backend/platform_module.cpp.o
-platform_module.dylib: CMakeFiles/platform_module.dir/build.make
-platform_module.dylib: lua55.dylib
-platform_module.dylib: CMakeFiles/platform_module.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library platform_module.dylib"
+platform_module.so: CMakeFiles/platform_module.dir/backend/platform_module.cpp.o
+platform_module.so: CMakeFiles/platform_module.dir/build.make
+platform_module.so: CMakeFiles/platform_module.dir/compiler_depend.ts
+platform_module.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libX11.so
+platform_module.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libXtst.so
+platform_module.so: lua55.so
+platform_module.so: CMakeFiles/platform_module.dir/link.txt
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library platform_module.so"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/platform_module.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
-CMakeFiles/platform_module.dir/build: platform_module.dylib
+CMakeFiles/platform_module.dir/build: platform_module.so
 .PHONY : CMakeFiles/platform_module.dir/build
 
 CMakeFiles/platform_module.dir/clean:
@@ -109,6 +112,6 @@ CMakeFiles/platform_module.dir/clean:
 .PHONY : CMakeFiles/platform_module.dir/clean
 
 CMakeFiles/platform_module.dir/depend:
-	cd /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles/platform_module.dir/DependInfo.cmake "--color=$(COLOR)" platform_module
+	cd /mnt/d/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build/CMakeFiles/platform_module.dir/DependInfo.cmake "--color=$(COLOR)" platform_module
 .PHONY : CMakeFiles/platform_module.dir/depend
 

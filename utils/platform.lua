@@ -1,17 +1,20 @@
 -- #service
-package.cpath = package.cpath
-    .. ";./build/?.dylib"
-    .. ";./build/Release/?.dylib"
-    .. ";./build/Debug/?.dylib"
-    .. ";./build/bin/?.dylib"
-    .. ";./build/?.dll"
-    .. ";./build/Release/?.dll"
-    .. ";./build/Debug/?.dll"
-    .. ";./build/bin/?.dll"
-    .. ";./build/?.so"
-    .. ";./build/Release/?.so"
-    .. ";./build/Debug/?.so"
-    .. ";./build/bin/?.so"
+-- package.cpath = package.cpath
+--     .. ";./build/?.dylib"
+--     .. ";./build/Release/?.dylib"
+--     .. ";./build/Debug/?.dylib"
+--     .. ";./build/bin/?.dylib"
+--     .. ";./build/?.dll"
+--     .. ";./build/Release/?.dll"
+--     .. ";./build/Debug/?.dll"
+--     .. ";./build/bin/?.dll"
+--     .. ";./build/?.so"
+--     .. ";./build/Release/?.so"
+--     .. ";./build/Debug/?.so"
+--     .. ";./build/bin/?.so"
+
+local NativePaths = require("utils.native_paths")
+NativePaths:Apply()
 
 ---@alias PlatformMemoryInfo { ["total_mb"]: integer, ["available_mb"]: integer }
 ---@alias PlatformWindowMetrics { ["notch_height"]: integer, ["title_bar_height"]: integer, ["border_left"]: integer, ["border_top"]: integer, ["border_right"]: integer, ["border_bottom"]: integer }

@@ -44,19 +44,19 @@ cmake_force:
 SHELL = /bin/sh
 
 # The CMake executable.
-CMAKE_COMMAND = /opt/homebrew/bin/cmake
+CMAKE_COMMAND = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake
 
 # The command to remove a file.
-RM = /opt/homebrew/bin/cmake -E rm -f
+RM = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake -E rm -f
 
 # Escaping for special characters.
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED
+CMAKE_SOURCE_DIR = /mnt/d/MaxCore_REMASTERED
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build
+CMAKE_BINARY_DIR = /mnt/d/MaxCore_REMASTERED/build
 
 # Include any dependencies generated for this target.
 include CMakeFiles/sound_service_backend.dir/depend.make
@@ -73,18 +73,18 @@ CMakeFiles/sound_service_backend.dir/codegen:
 .PHONY : CMakeFiles/sound_service_backend.dir/codegen
 
 CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o: CMakeFiles/sound_service_backend.dir/flags.make
-CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o: /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/sound_service_backend.cpp
+CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o: /mnt/d/MaxCore_REMASTERED/backend/sound_service_backend.cpp
 CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o: CMakeFiles/sound_service_backend.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o -MF CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o.d -o CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o -c /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/sound_service_backend.cpp
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o"
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o -MF CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o.d -o CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o -c /mnt/d/MaxCore_REMASTERED/backend/sound_service_backend.cpp
 
 CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/sound_service_backend.cpp > CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.i
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /mnt/d/MaxCore_REMASTERED/backend/sound_service_backend.cpp > CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.i
 
 CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/sound_service_backend.cpp -o CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.s
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /mnt/d/MaxCore_REMASTERED/backend/sound_service_backend.cpp -o CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.s
 
 # Object files for target sound_service_backend
 sound_service_backend_OBJECTS = \
@@ -93,15 +93,18 @@ sound_service_backend_OBJECTS = \
 # External object files for target sound_service_backend
 sound_service_backend_EXTERNAL_OBJECTS =
 
-sound_native.dylib: CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o
-sound_native.dylib: CMakeFiles/sound_service_backend.dir/build.make
-sound_native.dylib: lua55.dylib
-sound_native.dylib: CMakeFiles/sound_service_backend.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library sound_native.dylib"
+sound_native.so: CMakeFiles/sound_service_backend.dir/backend/sound_service_backend.cpp.o
+sound_native.so: CMakeFiles/sound_service_backend.dir/build.make
+sound_native.so: CMakeFiles/sound_service_backend.dir/compiler_depend.ts
+sound_native.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libX11.so
+sound_native.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libXtst.so
+sound_native.so: lua55.so
+sound_native.so: CMakeFiles/sound_service_backend.dir/link.txt
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library sound_native.so"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/sound_service_backend.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
-CMakeFiles/sound_service_backend.dir/build: sound_native.dylib
+CMakeFiles/sound_service_backend.dir/build: sound_native.so
 .PHONY : CMakeFiles/sound_service_backend.dir/build
 
 CMakeFiles/sound_service_backend.dir/clean:
@@ -109,6 +112,6 @@ CMakeFiles/sound_service_backend.dir/clean:
 .PHONY : CMakeFiles/sound_service_backend.dir/clean
 
 CMakeFiles/sound_service_backend.dir/depend:
-	cd /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles/sound_service_backend.dir/DependInfo.cmake "--color=$(COLOR)" sound_service_backend
+	cd /mnt/d/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build/CMakeFiles/sound_service_backend.dir/DependInfo.cmake "--color=$(COLOR)" sound_service_backend
 .PHONY : CMakeFiles/sound_service_backend.dir/depend
 

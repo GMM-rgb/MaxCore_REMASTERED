@@ -8,8 +8,9 @@ set(CMAKE_DEPENDS_LANGUAGES
 
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
-  "/Users/maximus.farvour/Documents/MaxCore_REMASTERED/lua-5.7.2/src/lua.c" "CMakeFiles/lua_runner.dir/lua-5.7.2/src/lua.c.o" "gcc" "CMakeFiles/lua_runner.dir/lua-5.7.2/src/lua.c.o.d"
-  "/Users/maximus.farvour/Documents/MaxCore_REMASTERED/lua-5.7.2/src/maxcore_bootstrap.c" "CMakeFiles/lua_runner.dir/lua-5.7.2/src/maxcore_bootstrap.c.o" "gcc" "CMakeFiles/lua_runner.dir/lua-5.7.2/src/maxcore_bootstrap.c.o.d"
+  "/mnt/d/MaxCore_REMASTERED/lua-5.7.2/src/lua.c" "CMakeFiles/lua_runner.dir/lua-5.7.2/src/lua.c.o" "gcc" "CMakeFiles/lua_runner.dir/lua-5.7.2/src/lua.c.o.d"
+  "/mnt/d/MaxCore_REMASTERED/lua-5.7.2/src/maxcore_bootstrap.c" "CMakeFiles/lua_runner.dir/lua-5.7.2/src/maxcore_bootstrap.c.o" "gcc" "CMakeFiles/lua_runner.dir/lua-5.7.2/src/maxcore_bootstrap.c.o.d"
+  "" "max-core-lua" "gcc" "CMakeFiles/lua_runner.dir/link.d"
   )
 
 # Targets to which this target links which contain Fortran sources.

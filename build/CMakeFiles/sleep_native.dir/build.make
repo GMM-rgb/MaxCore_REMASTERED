@@ -44,19 +44,19 @@ cmake_force:
 SHELL = /bin/sh
 
 # The CMake executable.
-CMAKE_COMMAND = /opt/homebrew/bin/cmake
+CMAKE_COMMAND = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake
 
 # The command to remove a file.
-RM = /opt/homebrew/bin/cmake -E rm -f
+RM = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake -E rm -f
 
 # Escaping for special characters.
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED
+CMAKE_SOURCE_DIR = /mnt/d/MaxCore_REMASTERED
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build
+CMAKE_BINARY_DIR = /mnt/d/MaxCore_REMASTERED/build
 
 # Include any dependencies generated for this target.
 include CMakeFiles/sleep_native.dir/depend.make
@@ -73,18 +73,18 @@ CMakeFiles/sleep_native.dir/codegen:
 .PHONY : CMakeFiles/sleep_native.dir/codegen
 
 CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o: CMakeFiles/sleep_native.dir/flags.make
-CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o: /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/runtime_backend/sleep_native.cpp
+CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o: /mnt/d/MaxCore_REMASTERED/backend/runtime_backend/sleep_native.cpp
 CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o: CMakeFiles/sleep_native.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o -MF CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o.d -o CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o -c /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/runtime_backend/sleep_native.cpp
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o"
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o -MF CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o.d -o CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o -c /mnt/d/MaxCore_REMASTERED/backend/runtime_backend/sleep_native.cpp
 
 CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/runtime_backend/sleep_native.cpp > CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.i
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /mnt/d/MaxCore_REMASTERED/backend/runtime_backend/sleep_native.cpp > CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.i
 
 CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/runtime_backend/sleep_native.cpp -o CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.s
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /mnt/d/MaxCore_REMASTERED/backend/runtime_backend/sleep_native.cpp -o CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.s
 
 # Object files for target sleep_native
 sleep_native_OBJECTS = \
@@ -93,15 +93,18 @@ sleep_native_OBJECTS = \
 # External object files for target sleep_native
 sleep_native_EXTERNAL_OBJECTS =
 
-sleep_native.dylib: CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o
-sleep_native.dylib: CMakeFiles/sleep_native.dir/build.make
-sleep_native.dylib: lua55.dylib
-sleep_native.dylib: CMakeFiles/sleep_native.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library sleep_native.dylib"
+sleep_native.so: CMakeFiles/sleep_native.dir/backend/runtime_backend/sleep_native.cpp.o
+sleep_native.so: CMakeFiles/sleep_native.dir/build.make
+sleep_native.so: CMakeFiles/sleep_native.dir/compiler_depend.ts
+sleep_native.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libX11.so
+sleep_native.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libXtst.so
+sleep_native.so: lua55.so
+sleep_native.so: CMakeFiles/sleep_native.dir/link.txt
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library sleep_native.so"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/sleep_native.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
-CMakeFiles/sleep_native.dir/build: sleep_native.dylib
+CMakeFiles/sleep_native.dir/build: sleep_native.so
 .PHONY : CMakeFiles/sleep_native.dir/build
 
 CMakeFiles/sleep_native.dir/clean:
@@ -109,6 +112,6 @@ CMakeFiles/sleep_native.dir/clean:
 .PHONY : CMakeFiles/sleep_native.dir/clean
 
 CMakeFiles/sleep_native.dir/depend:
-	cd /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles/sleep_native.dir/DependInfo.cmake "--color=$(COLOR)" sleep_native
+	cd /mnt/d/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build/CMakeFiles/sleep_native.dir/DependInfo.cmake "--color=$(COLOR)" sleep_native
 .PHONY : CMakeFiles/sleep_native.dir/depend
 

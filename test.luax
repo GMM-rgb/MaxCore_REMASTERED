@@ -8,6 +8,8 @@ local function initialize_game_model()
     game.viewport = WindowService:GetWindow()
 end
 
+local c = CFrame.new()
+
 xpcall(function(...)
     initialize_game_model()
     local ok = Vector2.new(1, 1)

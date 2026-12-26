@@ -1,4 +1,5 @@
 file(REMOVE_RECURSE
+  "CMakeFiles/lua_shared.dir/link.d"
   "CMakeFiles/lua_shared.dir/backend/platform_module.cpp.o"
   "CMakeFiles/lua_shared.dir/backend/platform_module.cpp.o.d"
   "CMakeFiles/lua_shared.dir/lua-5.7.2/src/lapi.c.o"
@@ -69,8 +70,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/lua_shared.dir/lua-5.7.2/src/lzio.c.o.d"
   "CMakeFiles/lua_shared.dir/lua-5.7.2/src/monitor.c.o"
   "CMakeFiles/lua_shared.dir/lua-5.7.2/src/monitor.c.o.d"
-  "lua55.dylib"
   "lua55.pdb"
+  "lua55.so"
 )
 
 # Per-language clean rules from dependency scanning.

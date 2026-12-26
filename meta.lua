@@ -70,6 +70,39 @@ _G.VERSION = string.char(0)
 ---@field is_alive fun(target: integer): boolean
 _G.monitor = {}
 
+---@class CFrameData
+---@field private __index self
+---Properties
+---@field Position Vector3
+---@field LookVector Vector3
+---@field RightVector Vector3
+---@field UpVector Vector3
+---@field XVector Vector3
+---@field YVector Vector3
+---@field ZVector Vector3
+---@field X Vector3
+---@field Y Vector3
+---@field Z Vector3
+---@field x Vector3
+---@field y Vector3
+---@field z Vector3
+---@field Rotation self
+---Methods
+---@field Inverse fun(self: self): self
+---@field ToWorldSpace fun(self: self, other: self): self
+---@field ToObjectSpace fun(self: self, other: self): self
+---@field PointToWorldSpace fun(self: self, point: Vector3): self
+---@field PointToObjectSpace fun(self: self, point: Vector3): self
+---@field VectorToWorldSpace fun(self: self, target: Vector3): self
+---@field VectorToObjectSpace fun(self: self, target: Vector3): self
+---@field Lerp fun(self: self, target: self, alpha: number): self
+
+---@class CFrame
+---@field new fun(center: Vector3?, look: Vector3?): CFrameData
+---@field new fun(x: number?, y: number?, z: number?, lx: number?, ly: number?, lz: number?): CFrameData
+---@field new fun(x: number?, y: number?, z: number?): CFrameData
+_G.CFrame = {}
+
 ----------------------------------------------------------------
 -- Vector (Generic Base)
 ----------------------------------------------------------------

@@ -44,19 +44,19 @@ cmake_force:
 SHELL = /bin/sh
 
 # The CMake executable.
-CMAKE_COMMAND = /opt/homebrew/bin/cmake
+CMAKE_COMMAND = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake
 
 # The command to remove a file.
-RM = /opt/homebrew/bin/cmake -E rm -f
+RM = /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/cmake -E rm -f
 
 # Escaping for special characters.
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED
+CMAKE_SOURCE_DIR = /mnt/d/MaxCore_REMASTERED
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build
+CMAKE_BINARY_DIR = /mnt/d/MaxCore_REMASTERED/build
 
 # Include any dependencies generated for this target.
 include CMakeFiles/scheduler_native.dir/depend.make
@@ -73,18 +73,18 @@ CMakeFiles/scheduler_native.dir/codegen:
 .PHONY : CMakeFiles/scheduler_native.dir/codegen
 
 CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o: CMakeFiles/scheduler_native.dir/flags.make
-CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o: /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/runtime_backend/scheduler_native.cpp
+CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o: /mnt/d/MaxCore_REMASTERED/backend/runtime_backend/scheduler_native.cpp
 CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o: CMakeFiles/scheduler_native.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o -MF CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o.d -o CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o -c /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/runtime_backend/scheduler_native.cpp
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_1) "Building CXX object CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o"
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o -MF CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o.d -o CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o -c /mnt/d/MaxCore_REMASTERED/backend/runtime_backend/scheduler_native.cpp
 
 CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.i: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/runtime_backend/scheduler_native.cpp > CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.i
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /mnt/d/MaxCore_REMASTERED/backend/runtime_backend/scheduler_native.cpp > CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.i
 
 CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /Users/maximus.farvour/Documents/MaxCore_REMASTERED/backend/runtime_backend/scheduler_native.cpp -o CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.s
+	/mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/bin/g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /mnt/d/MaxCore_REMASTERED/backend/runtime_backend/scheduler_native.cpp -o CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.s
 
 # Object files for target scheduler_native
 scheduler_native_OBJECTS = \
@@ -93,15 +93,18 @@ scheduler_native_OBJECTS = \
 # External object files for target scheduler_native
 scheduler_native_EXTERNAL_OBJECTS =
 
-scheduler_native.dylib: CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o
-scheduler_native.dylib: CMakeFiles/scheduler_native.dir/build.make
-scheduler_native.dylib: lua55.dylib
-scheduler_native.dylib: CMakeFiles/scheduler_native.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library scheduler_native.dylib"
+scheduler_native.so: CMakeFiles/scheduler_native.dir/backend/runtime_backend/scheduler_native.cpp.o
+scheduler_native.so: CMakeFiles/scheduler_native.dir/build.make
+scheduler_native.so: CMakeFiles/scheduler_native.dir/compiler_depend.ts
+scheduler_native.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libX11.so
+scheduler_native.so: /mnt/d/MaxCore_REMASTERED/.devbox/nix/profile/default/lib/libXtst.so
+scheduler_native.so: lua55.so
+scheduler_native.so: CMakeFiles/scheduler_native.dir/link.txt
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/mnt/d/MaxCore_REMASTERED/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Linking CXX shared library scheduler_native.so"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/scheduler_native.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
-CMakeFiles/scheduler_native.dir/build: scheduler_native.dylib
+CMakeFiles/scheduler_native.dir/build: scheduler_native.so
 .PHONY : CMakeFiles/scheduler_native.dir/build
 
 CMakeFiles/scheduler_native.dir/clean:
@@ -109,6 +112,6 @@ CMakeFiles/scheduler_native.dir/clean:
 .PHONY : CMakeFiles/scheduler_native.dir/clean
 
 CMakeFiles/scheduler_native.dir/depend:
-	cd /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build /Users/maximus.farvour/Documents/MaxCore_REMASTERED/build/CMakeFiles/scheduler_native.dir/DependInfo.cmake "--color=$(COLOR)" scheduler_native
+	cd /mnt/d/MaxCore_REMASTERED/build && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build /mnt/d/MaxCore_REMASTERED/build/CMakeFiles/scheduler_native.dir/DependInfo.cmake "--color=$(COLOR)" scheduler_native
 .PHONY : CMakeFiles/scheduler_native.dir/depend
 
